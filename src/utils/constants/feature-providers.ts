@@ -1,7 +1,9 @@
 import type { Config } from "@/types/config/config"
 import type { ProviderConfig } from "@/types/config/provider"
 import type { DistributionCapability } from "@/utils/distribution"
+import type { FeatureTag } from "@/utils/features"
 import { isLLMProvider, isTranslateProvider } from "@/types/config/provider"
+import { isShown } from "@/utils/features"
 import { mergeWithArrayOverwrite } from "../atoms/config"
 import { getProviderConfigById } from "../config/helpers"
 import { isDistributionCapabilityEnabled } from "../distribution"
@@ -22,6 +24,12 @@ export interface FeatureProviderDef {
   isProvider: (provider: string) => boolean
   fallbackKind: "translate" | "llm"
   requiredCapabilities: readonly DistributionCapability[]
+  /**
+   * The simple mode feature the provider serves: its provider picker goes away while that
+   * feature is off. Selection translation has none, because the toolbar's translate button,
+   * word annotation and the context menu all translate with it.
+   */
+  feature?: FeatureTag
 }
 
 export const FEATURE_PROVIDER_DEFS = {
@@ -31,6 +39,7 @@ export const FEATURE_PROVIDER_DEFS = {
     configPath: ["pageTranslation", "providerId"],
     fallbackKind: "translate",
     requiredCapabilities: [],
+    feature: "pageTranslation",
   },
   videoSubtitles: {
     isProvider: isTranslateProvider,
@@ -38,6 +47,7 @@ export const FEATURE_PROVIDER_DEFS = {
     configPath: ["videoSubtitles", "providerId"],
     fallbackKind: "translate",
     requiredCapabilities: [],
+    feature: "videoSubtitles",
   },
   selectionTranslation: {
     isProvider: isTranslateProvider,
@@ -52,6 +62,7 @@ export const FEATURE_PROVIDER_DEFS = {
     configPath: ["inputTranslation", "providerId"],
     fallbackKind: "translate",
     requiredCapabilities: [],
+    feature: "inputTranslation",
   },
   noteSuggestion: {
     isProvider: isLLMProvider,
@@ -59,6 +70,7 @@ export const FEATURE_PROVIDER_DEFS = {
     configPath: ["selectionToolbar", "noteSuggestion", "providerId"],
     fallbackKind: "llm",
     requiredCapabilities: ["noteSuggestion"],
+    feature: "selectionToolbar.translate.noteSuggestion",
   },
 } as const satisfies Record<FeatureKey, FeatureProviderDef>
 
@@ -69,6 +81,13 @@ export function isFeatureAvailableInDistribution(featureKey: FeatureKey): boolea
 }
 
 export const AVAILABLE_FEATURE_KEYS = FEATURE_KEYS.filter(isFeatureAvailableInDistribution)
+
+/** The features whose provider pickers show: a feature that is off takes its picker with it. */
+export function getShownFeatureKeys(config: Config): FeatureKey[] {
+  return AVAILABLE_FEATURE_KEYS.filter((key) =>
+    isShown(config, (FEATURE_PROVIDER_DEFS[key] as FeatureProviderDef).feature),
+  )
+}
 
 /** Maps FeatureKey (with dots) to i18n-safe key (with underscores) for `options.apiProviders.featureProviders.features.*` */
 export const FEATURE_KEY_I18N_MAP = {

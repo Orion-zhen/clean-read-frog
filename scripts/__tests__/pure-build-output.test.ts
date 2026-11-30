@@ -66,6 +66,11 @@ describe("Pure account UI build boundaries", () => {
     [customActionPanel, "/src/components/ui/selection-popover/review-due-tab.tsx", "ReviewDueTab"],
     [
       "/src/entrypoints/content-runtime/selection/app.tsx",
+      "/src/entrypoints/content-runtime/selection/difficult-words/index.tsx",
+      "DifficultWords",
+    ],
+    [
+      "/src/entrypoints/content-runtime/selection/app.tsx",
       "/src/entrypoints/content-runtime/selection/built-in-ai-prompt-dialog.tsx",
       "BuiltInAiPromptDialog",
     ],
@@ -116,6 +121,23 @@ describe("Pure account UI build boundaries", () => {
     runInNewContext(chunk.code, context)
     const config = { providersConfig: [] }
     expect(context.PureGateway.migrate(config)).toBe(config)
+  })
+
+  it("replaces the moved blog hook without fetching the official blog", async () => {
+    const chunk = await buildGateway(
+      "/src/entrypoints/popup/components/more-menu.tsx",
+      "/src/entrypoints/popup/components/use-latest-blog-post.ts",
+      "useLatestBlogPost",
+    )
+    const context = {
+      PureGateway: {} as {
+        useLatestBlogPost: () => { hasNewPost: boolean; open: () => Promise<void> }
+      },
+    }
+    runInNewContext(chunk.code, context)
+    const blog = context.PureGateway.useLatestBlogPost()
+    expect(blog.hasNewPost).toBe(false)
+    await expect(blog.open()).resolves.toBeUndefined()
   })
 
   it("rejects an unreviewed quota promotion caller", async () => {

@@ -16,6 +16,7 @@ export type DistributionCapability =
   | "aiSubtitles"
   | "noteSuggestion"
   | "analytics"
+  | "difficultWords"
 
 /** Every distribution-aware capability must declare its availability explicitly. */
 export const DISTRIBUTION_CAPABILITY_POLICIES: Record<
@@ -29,6 +30,7 @@ export const DISTRIBUTION_CAPABILITY_POLICIES: Record<
   aiSubtitles: "officialOnly",
   noteSuggestion: "officialOnly",
   analytics: "officialOnly",
+  difficultWords: "officialOnly",
 }
 
 export function isDistributionCapabilityEnabled(capability: DistributionCapability): boolean {

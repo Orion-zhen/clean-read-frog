@@ -4,8 +4,8 @@
 
 它会移除：
 
-- Read Frog 登录、账号、套餐、订阅和托管 AI 相关界面。
-- 基于账号的 AI 字幕转录和 Notebase 集成。
+- Read Frog 登录、账号、套餐、订阅、用量和托管 AI 相关界面。
+- 基于账号的 AI 字幕转录、Notebase 集成和生词标记。
 - 内置的托管 AI 服务商。
 - 赞助/推广服务商（目前包括 Jalapeno Cloud、IF API、Atlas Cloud 和 Tensdaq），以及它们的默认配置、添加服务商选项、持久化配置和深层链接。
 - 身份验证 Cookie 权限以及自动打开的 Read Frog 网站新手引导。

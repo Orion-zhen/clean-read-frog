@@ -51,12 +51,10 @@ popup:
         action: クリックしてバイリンガルへ切り替え
   hub:
     tooltip: 複数の翻訳モデルで同時にテキストを翻訳
-  discord:
-    tooltip: Discordに参加して開発者とつながり、新機能を先行体験しましょう
   blog:
     notification: Read Frog の最新情報
   aiSmartContext: AI スマートコンテキスト
-  aiSmartContextDescription: ウェブページのコンテキストを使用して翻訳品質を向上させます。LLM翻訳プロバイダーが必要です。
+  aiSmartContextDescription: ウェブページのコンテキストを使用して翻訳品質を向上させます。LLM プロバイダーが必要です。
   storeReview:
     title: Read Frog はいかがですか？
     description: ストアでのレビューが、他の読者に見つけてもらう助けになります。
@@ -129,7 +127,7 @@ options:
       description: ドキュメントを読んで Read Frog の使い方を学べます
     email:
       title: メールで問い合わせ
-      description: contact@readfrog.app からチームに直接連絡できます
+      description: support@readfrog.app からチームに直接連絡できます
     featureRequest:
       title: 機能リクエスト
       description: アイデアを提案し、次に開発する機能に投票できます
@@ -152,13 +150,24 @@ options:
       title: WeChat グループ
       description: QR コードをスキャンして WeChat のディスカッショングループに参加
       qrCodeAlt: WeChat QR コード
+  usage:
+    title: 使用量
+    pageDescription: プランと AI の残り利用枠を確認できます。
+    notSignedIn: 未ログイン
+    guest: ゲスト
+    manageSubscription: サブスクリプションを管理
+    logInToView: ログインすると表示されます
+    footer:
+      logIn: ログインすると毎週無料の AI 利用枠がもらえます
+      upgrade: Pro にアップグレードすると AI 字幕と、より多くの組み込み AI 利用枠が使えます
+      upgradeAction: アップグレード
   apiProviders:
     title: APIプロバイダー
-    pageDescription: Read Frog が呼び出す AI サービスを接続し、各機能で使うものを選びます。
-    description: Read Frog が呼び出せるプロバイダーを追加します。20 以上を内蔵し、Chat Completions 互換 API と Open Responses API をカスタム追加できます。
+    pageDescription: Read Frog の組み込みモデルを使うかサードパーティの AI サービスを接続し、各機能で使うものを選びます。
+    description: Read Frog の組み込みモデルを使うか、サードパーティのプロバイダーを追加します。20 以上のプリセットプロバイダーに加え、Chat Completions 互換 API と Open Responses API をカスタム追加できます。
     configTitle: プロバイダー設定
     addProvider: プロバイダーを追加
-    builtInProvider: 組み込みプロバイダー
+    builtInProvider: 組み込みモデル
     thirdPartyProviders: サードパーティのプロバイダー
     builtInModel:
       reasoningDescription: "$1 が回答する前にどれだけ考えるかです。レベルが高いほど難しい文章をうまく扱えますが、回答が遅くなり、クォータの消費も増えます。"
@@ -194,21 +203,21 @@ options:
         languageDetection: 言語検出
         pdfTranslation: PDF 翻訳
     sponsorCta: 高速で高コスパのAIを入手
-    sponsorCtaJalapenoCloud: GLM 5.3 を 50% オフで入手
+    sponsorCtaJalapenoCloud: "ブラックフライデー、DS4.1 Flash 50% オフ"
     sponsorCtaIfapi: 初回チャージ +10%・コード READFROG
     setApiKeyWarning:
       message: API キーは $1 ページで設定してください
     badges:
       featureCount: $1 件の機能
       sponsor: スポンサー
-      sponsorJalapenoCloud: $$1 無料
+      sponsorJalapenoCloud: "1$$ + 60%増"
       sponsorIfapi: モデル 90% オフ
     dialog:
       title: 新しいプロバイダーを追加
       groups:
         builtInProviders:
-          title: 組み込みLLMプロバイダー
-          description: 組み込みの大規模言語モデルプロバイダー、Base URLなどの設定が不要
+          title: プリセット LLM プロバイダー
+          description: あらかじめ設定済みの大規模言語モデルプロバイダーで、Base URL などの設定入力が不要です
         compatibleProviders:
           title: 互換 API プロバイダー
           description: Chat Completions 互換 API にはカスタム Chat Complete、Open Responses API にはカスタム Responses を使用します。
@@ -276,15 +285,13 @@ options:
       invalidJson: 無効なJSON形式
     providers:
       name:
-        builtInAi: 組み込み AI
-        builtInAiAdvance: 高度な組み込み AI
         customChatComplete: カスタム Chat Complete
         customResponses: カスタム Responses
       attribution:
-        builtInAi: Read Frog がホストする標準モデル。Pro と Ultra のユーザーは週間クォータの範囲ですべての機能で利用でき、無料プランではカスタム AI アクションでのみ利用できます。
-        builtInAiAdvance: Read Frog がホストする高性能モデルで、Ultra メンバー専用です。ページ翻訳やカスタム AI アクションなど、すべての組み込み AI 機能で利用でき、週間クォータを共有します。標準モデルよりクォータの消費が速くなります。
+        builtInAi: Read Frog がホストする標準モデルです。ログインすると週間クォータの範囲で無料で使えます。
+        builtInAiAdvance: Read Frog がホストする高性能モデルで、Ultra メンバー専用です。標準モデルよりクォータの消費が速くなります。
       description:
-        openai: GPT-4oなどのモデルを提供
+        openai: GPT モデルを提供する OpenAI 公式 API
         azure: Azure のデプロイ経由で OpenAI モデルを利用
         deepseek: 中国国内での使用を推奨
         openrouter: 複数のLLMプロバイダの統合インターフェース、従量課金制
@@ -293,7 +300,7 @@ options:
         anthropic: 安全性と推論能力に優れたClaudeモデル
         xai: リアルタイムデータアクセス可能なGrokモデルを提供するイーロン・マスクのAI企業
         atlascloud: DeepSeek、Kimi、Qwen、Doubao、GLMなどの新しめのモデルにOpenAI互換でアクセスできる統合プラットフォーム
-        jalapenocloud: トップチームが使うエンタープライズ級 AI を、あなたにも！
+        jalapenocloud: "GLM-5.3 40% オフ"
         ifapi: GPT・Claude・Gemini など主要モデルを公式価格の最大 90% オフで
         siliconflow: 中国および国際モデル向けの高性能推論プラットフォーム
         tensdaq: 革命的入札型AI MaaSプラットフォーム、市場の需給で価格が決まり高コスト固定料金を排除
@@ -421,6 +428,7 @@ options:
         lastSyncTime: 最終同期時間
         logout: ログアウト
         logoutSuccess: Googleアカウントからログアウトしました
+        unsupported: このブラウザではまだ Google Drive 同期を利用できません
         unresolved:
           title: 設定の同期解決
           description: ローカルとリモートの設定が異なります。各フィールドについて、保持するバージョンを選択してください。
@@ -560,6 +568,9 @@ options:
     translationMode:
       title: 翻訳モード
       description: バイリンガルと翻訳のみを切り替えます。
+    difficultWords:
+      title: 難しい単語をスキャン
+      description: ページ上で知らない可能性が高い単語をハイライトします。もう一度押すとクリアします。
     selectionTranslation:
       title: 選択範囲の翻訳
       description: 選択したテキストを翻訳します。
@@ -596,9 +607,7 @@ options:
     pageDescription: 入力欄に書いた内容を、送信する前に翻訳します。
     trigger:
       title: トリガー
-      enable:
-        title: 有効化
-        description: 任意の入力欄でスペースキーを素早く3回押すと、入力した内容を翻訳します。
+      description: 任意の入力欄でスペースキーを素早く3回押すと、入力した内容を翻訳します。
       threshold:
         title: トリガーしきい値
         description: 連続する押下の間隔として許される長さ（ミリ秒）です。反応しないときは大きく、入力中に誤って動くときは小さくします。
@@ -616,10 +625,8 @@ options:
   floatingButton:
     title: フローティングボタン
     pageDescription: フローティングボタンを表示する側、クリック時の動作、非表示にするサイトを設定します。
+    pageDescriptionWithoutClickAction: フローティングボタンを表示する側と、非表示にするサイトを設定します。
     demoImageAlt: フローティングボタンデモ
-    enable:
-      title: フローティングボタンを有効化
-      description: ウェブページにフローティングボタンを表示し、Read Frog機能に素早くアクセス
     display:
       title: 表示
       side:
@@ -639,6 +646,7 @@ options:
       translate: ページ翻訳を切り替え
     closeMenu:
       title: フローティングボタンを非表示
+    pageTranslationOff: "ページ翻訳はシンプルモードでオフになっています"
     tooltips:
       togglePageTranslation: ページ翻訳を切り替え
       floatingButtonOptions: フローティングボタンのオプション
@@ -649,9 +657,6 @@ options:
     title: 選択ツールバー
     pageDescription: テキストを選択したときに表示するアクションと、ツールバーを表示するサイトを設定します。
     demoImageAlt: 選択ツールバーデモ
-    enable:
-      title: 選択ツールバーを有効化
-      description: ウェブページでテキストを選択したときにツールバーを表示し、すばやく翻訳・読み上げ・AIアクションを実行します
     annotation:
       title: "単語注釈"
       enable:
@@ -663,13 +668,10 @@ options:
     actions:
       title: アクション
       translate:
-        title: 翻訳
         description: ツールバーに翻訳ボタンを表示します
       speak:
-        title: 読み上げ
         description: 選択したテキストを読み上げる読み上げボタンをツールバーに表示します
       noteSuggestion:
-        title: ノートの提案
         description: AI プロバイダーで選択テキストを翻訳した後、Notebase に保存する単語を提案します
         action: アクション
         actionDescription: 保存候補を生成するアクション
@@ -1095,8 +1097,8 @@ options:
       pageDescription: 大切な言葉に決まった訳語を指定し、それぞれの用語集を適用する範囲を選びます。
       untitled: 無題の用語集
       noGlossaries: 用語集がまだありません。
-      enable:
-        title: 有効にする
+      appliesTo:
+        title: 適用される機能
         description: 一致した用語を LLM に渡し、指定どおりの訳語で出力させます。用語集はプロンプトに含めて送られるため、LLM プロバイダーで動作する機能にのみ適用されます。
       library:
         title: 登録した用語集
@@ -1196,13 +1198,28 @@ options:
           confirm: 確認
           cancel: キャンセル
           description: "$1 件の用語がすべて完全に削除されます。この操作は元に戻せません。"
+  difficultWords:
+    title: 難しい単語
+    pageDescription: ページ上で知らない可能性が高い単語をハイライトします。クリックすると意味を調べられ、知っている単語をマークすると次からハイライトされなくなります。
+    enable:
+      title: 難しい単語を有効化
+      description: ポップアップとフローティングボタンにスキャンボタンを表示し、ショートカットを有効にします
+    usage:
+      title: 使い方
+    lookupAction:
+      title: 単語をクリックしたときに実行
+      description: ハイライトされた単語をクリックしたときに開く AI アクション。ほかを選ばない限り、内蔵の辞書です。
+    levels:
+      title: 読解レベル
+      description: 言語ごとに設定されます。その言語のページを初めてスキャンするときに尋ねられ、知っている単語をマークするにつれて調整されます。
+      empty: まだありません。ある言語のページを初めてスキャンするとき、その言語のレベルを尋ねます。
+      known: よく使われる $1 語はおそらく知っています
+      loginRequired: ログインすると、言語ごとのレベルを確認・変更できます
+      loadError: 読解レベルを読み込めませんでした。しばらくしてからもう一度お試しください。
   contextMenu:
     title: コンテキストメニュー
     pageDescription: ブラウザーの右クリックメニューに表示される Read Frog の項目を設定します。
     demoImageAlt: コンテキストメニューデモ
-    enable:
-      title: 右クリック翻訳を有効化
-      description: ブラウザの右クリックメニューに翻訳オプションを追加し、ページや選択テキストを素早く翻訳
   translation:
     title: ページ翻訳
     pageDescription: ページ翻訳の方法を設定します。モード、範囲、プロンプト、リクエスト制限など。
@@ -1464,8 +1481,6 @@ options:
     aiQuota:
       title: AI字幕の利用枠
       description: AIの音声認識で、どんな動画にも正確な字幕を生成します
-      launchBonusPromo: $1 までに加入すると、文字起こし 300 分を追加でプレゼント
-      loginRequired: ログインしてAI字幕の利用枠を確認
       upgradeRequired: AI字幕には Pro または Ultra プランが必要です
       pools:
         subscription: 月間クォータ
@@ -1571,6 +1586,53 @@ options:
           confirm: 確認
           cancel: キャンセル
           description: すべてのキャッシュされたAI区切り結果が削除されます。次回AI区切りを有効にして動画を再生すると、字幕が再処理されます。
+  simpleMode:
+    title: "シンプルモード"
+    pageDescription: "オフにした機能は、インストールしていないのと同じになります。ウェブページに表示されず、ショートカットも反応しません。設定は保持されるので、オンに戻せば元どおりに使えます。"
+    drawerDescription: "オフにした機能はどこにも表示されなくなります。設定は保持されます"
+    features:
+      customActions:
+        title: "カスタム AI アクション"
+        description: "選択ツールバーと右クリックメニューの AI アクション。組み込みの「辞書」「構文解析」も含みます"
+      pageTranslation:
+        title: "ページ翻訳"
+        description: "ウェブページ全体を翻訳します"
+        hover:
+          title: "ホバー翻訳"
+          description: "段落にホバーまたは長押しすると、その段落だけ翻訳します"
+      videoSubtitles:
+        title: "動画字幕"
+        description: "動画プレーヤーに翻訳字幕のボタンを追加します"
+      inputTranslation:
+        title: "入力翻訳"
+        description: "任意の入力欄でスペースキーを素早く3回押すと、入力した内容を翻訳します"
+      floatingButton:
+        title: "フローティングボタン"
+        description: "ウェブページにフローティングボタンを表示し、Read Frog機能に素早くアクセス"
+      selectionToolbar:
+        title: "選択ツールバー"
+        description: "ウェブページでテキストを選択したときにツールバーを表示し、すばやく翻訳・読み上げ・AIアクションを実行します"
+        annotation:
+          title: "単語注釈"
+          description: "選択した単語やフレーズに下線を引き、行間に意味を書き込みます"
+        translate:
+          title: "選択範囲の翻訳"
+          description: "ツールバーに翻訳ボタンを表示します"
+          noteSuggestion:
+            title: "ノートの提案"
+            description: "AI プロバイダーで選択テキストを翻訳した後、Notebase に保存する単語を提案します"
+        speak:
+          title: "読み上げ"
+          description: "選択したテキストを読み上げる読み上げボタンをツールバーに表示します"
+      contextMenu:
+        title: "コンテキストメニュー"
+        description: "ブラウザーの右クリックメニューに表示される Read Frog の項目"
+      translationHub:
+        title: "翻訳ハブ"
+        description: "複数の翻訳モデルで同時にテキストを翻訳"
+      glossary:
+        title: "用語集"
+        description: "大切な言葉を、決めた訳語で翻訳します"
   whatsNew:
     title: 新機能
     postType:
@@ -1588,8 +1650,8 @@ side:
 translateService:
   title: 翻訳サービス
   description: ウェブページの翻訳にのみ使用
-  builtInModels: Built-in Models
-  llmModels: LLM Models
+  builtInModels: 組み込みモデル
+  llmModels: サードパーティモデル
   normalTranslator: 通常翻訳
   selectServices: サービスを選択
   translationProviders: 翻訳サービス
@@ -1603,7 +1665,7 @@ languageLevels:
   intermediate: 中級
   advanced: 上級
 noAPIKeyConfig:
-  warning: AIモデルを使用するには、まずオプションページでAPIキーを設定してください
+  warning: まずオプションページでこのプロバイダーの API キーを設定してください
   warningWithLink:
     youMust: まず
     setTheAPIKey: APIキーを設定
@@ -1616,6 +1678,7 @@ translation:
   sameLanguage: ソース言語とターゲット言語は異なる必要があります
   autoModeSameLanguage: 検出された言語 '$1' はターゲット言語と同じです
   extensionContextInvalidated: 拡張機能が更新されました。このページを再読み込みしてからもう一度お試しください。
+  inputTranslationFailed: "入力翻訳に失敗しました"
 pageDiagnosis:
   title: "ページ診断"
   summary: "翻訳済み $1 段落、未翻訳 $2 段落"
@@ -1653,6 +1716,8 @@ speak:
   fetchingAudio: 音声を生成しています...
   playingAudio: 音声を再生しています...
   failedToGenerateSpeech: 音声生成に失敗しました
+  failedToPlaySound: 音声を再生できませんでした
+  playbackBlocked: Safari では、ページをクリックした直後しか音声を再生できません。もう一度お試しください。
   noTextSelected: テキストが選択されていません
   openaiNotConfigured: OpenAIプロバイダーが設定されていないか有効になっていません
   openaiApiKeyNotConfigured: OpenAI APIキーが設定されていません
@@ -1660,7 +1725,7 @@ hideMenu:
   untilReload: ページを再読み込みするまで
   onSite: $1 で
   onAllSites: すべてのサイトで
-  restoreHint: 「$1」からいつでも再表示できます。
+  restoreHint: "「$1」または「$2」からいつでも再表示できます。"
 action:
   copy: コピー
   copied: コピー済み
@@ -1790,7 +1855,9 @@ subtitles:
     aiSubscriptionRequired: AI字幕には Pro または Ultra プランが必要です
     aiPaymentRequired: AI字幕の生成を続けるにはお支払い方法を更新してください
     aiVideoTooLong: この動画は長すぎるためAI字幕を生成できません
-    aiLiveReplayUnsupported: ライブ配信のアーカイブはまだAI字幕に対応していません
+    aiVideoMismatch: この動画は元の投稿と一致しません。投稿のページを開いてもう一度お試しください
+    aiLiveReplayUnsupported: ライブ配信とそのアーカイブはまだAI字幕に対応していません
+    aiLiveStreamUnsupported: 配信中のライブはまだAI字幕に対応していません。アーカイブの公開後にリクエストしてください
     aiStillProcessing: 文字起こしは進行中です。数分後にもう一度クリックしてください
     aiRequestFailed: AI字幕のリクエストに失敗しました。しばらくしてから再試行してください
     aiNoResponse: AIサービスが応答しませんでした。原文を表示します
@@ -1809,6 +1876,9 @@ hostedAi:
     serviceUnavailable: 一時的に利用できません
     usedPercent: "利用枠: $1% 使用済み"
     resetsAt: "$1 にリセット"
+  requestId:
+    label: "リクエスト ID:"
+    copy: "リクエスト ID をコピー"
   errors:
     rateLimited: リクエストが多すぎます。後でもう一度お試しください。
     guestRateLimited: ゲストからのリクエストが多すぎます。後でもう一度お試しください。
@@ -1861,3 +1931,39 @@ translationHub:
   translationFailed: 翻訳に失敗しました
   translationFailedFallback: 翻訳に失敗しました
   retryTranslation: 翻訳を再試行
+difficultWords:
+  name: 難しい単語
+  scan: 単語をスキャン
+  clear: クリア
+  clearCount: 難しい単語 $1 件をクリア
+  scanTooltip: このページで知らない可能性が高い単語をハイライトします
+  clearTooltip: このページのハイライトを消します
+  translationOnlyUnavailable: 「翻訳のみ」モードではページに原文が残らないため、使えません
+  unavailableHere: このページでは Read Frog が有効になっていません
+  unavailableHereHint: Read Frog のインストールや更新より前から開いていたページなら、再読み込みしてもう一度お試しください。
+  known: 知っている
+  knownDescription: 既知としてマークします。このページでも他のページでも、もうハイライトされません。
+  markKnown: この単語は知っている
+  markedKnown: 既知としてマークしました
+  undo: 元に戻す
+  offline: 現在サーバーに接続できません。接続が戻ると自動で再開します。
+  empty: このページにはスキャンできる段落がありません
+  signInRequired: 難しい単語をスキャンするにはログインしてください
+  restricted: 難しい単語はベータ版で、まだお使いのアカウントでは利用できません
+  dailyLimit: 今日の難しい単語の上限に達しました。$1 にリセットされます。
+  unsupportedBrowser: このブラウザはページ上の単語をハイライトできません。難しい単語を使うにはブラウザを更新してください。
+  level:
+    title: $1の読解レベルはどのくらいですか？
+    description: いちばん近いものを選んでください。最初にどの単語をハイライトするかが決まります。
+    footer: 知っている単語をマークするにつれて自動で調整されます。
+    later: あとで
+    unsure: わからない
+    saveFailed: レベルを保存できませんでした。しばらくしてからもう一度お試しください。
+    descriptions:
+      A1: 掲示やポスター、カタログなどにある、なじみのある名前や単語、ごく簡単な文
+      A2: ごく短く簡単な文章。広告やメニュー、時刻表から必要な情報を見つけられる。短い個人的な手紙
+      B1: 日常生活や仕事に関する、主に日常的な言葉で書かれた文章。個人的な手紙の中の出来事や気持ち、希望の記述
+      B2: 書き手が明確な立場をとる、現代の問題についての記事や報告。現代の文学的な散文
+      C1: 長く複雑な、事実に基づく文章や文学作品を、文体の違いを味わいながら読める。専門外の専門的な記事や長い技術的な説明書
+      C2: 抽象的で構成も言葉も複雑な文章を含む、ほぼあらゆる書き言葉。マニュアル、専門的な記事、文学作品など
+      unsure: A2 として扱います。低めから始めるのがおすすめです。ハイライトが多すぎても知っている単語をマークすればすぐ直りますが、少なすぎるとクリックするものがありません。

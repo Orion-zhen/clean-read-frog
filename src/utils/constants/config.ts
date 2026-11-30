@@ -24,6 +24,7 @@ import {
   createImproveWritingDefinition,
   createSentenceAnalysisDefinition,
 } from "./custom-action-templates"
+import { DEFAULT_DIFFICULT_WORDS_SHORTCUT_KEY } from "./difficult-words"
 import { DEFAULT_GLOSSARY_CONFIG } from "./glossary"
 import { DEFAULT_NODE_TRANSLATION_SHORTCUT_KEY } from "./hotkeys"
 import {
@@ -78,7 +79,7 @@ export const GOOGLE_DRIVE_TOKEN_STORAGE_KEY = "__googleDriveToken"
 
 export const THEME_STORAGE_KEY = "theme"
 export const DEFAULT_DETECTED_CODE = "en" as const
-export const CONFIG_SCHEMA_VERSION = 129
+export const CONFIG_SCHEMA_VERSION = 134
 
 export const DEFAULT_FLOATING_BUTTON_POSITION = 0.66
 export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"
@@ -179,6 +180,7 @@ export const DEFAULT_CONFIG: Config = {
   },
   providersConfig: DEFAULT_PROVIDER_CONFIG_LIST,
   pageTranslation: {
+    enabled: true,
     providerId: MICROSOFT_TRANSLATE_PROVIDER_ID,
     mode: "bilingual",
     modeShortcut: DEFAULT_TRANSLATION_MODE_SHORTCUT_KEY,
@@ -292,6 +294,9 @@ export const DEFAULT_CONFIG: Config = {
   contextMenu: {
     enabled: true,
   },
+  customActions: {
+    enabled: true,
+  },
   inputTranslation: {
     enabled: true,
     providerId: MICROSOFT_TRANSLATE_PROVIDER_ID,
@@ -301,6 +306,7 @@ export const DEFAULT_CONFIG: Config = {
     timeThreshold: 300,
   },
   videoSubtitles: {
+    enabled: true,
     platforms: {
       youtube: "manual",
       xcom: "manual",
@@ -308,6 +314,7 @@ export const DEFAULT_CONFIG: Config = {
       bilibili: "manual",
       udemy: "manual",
       edx: "manual",
+      primevideo: "manual",
     },
     toggleShortcut: DEFAULT_SUBTITLES_TOGGLE_SHORTCUT_KEY,
     providerId: MICROSOFT_TRANSLATE_PROVIDER_ID,
@@ -357,6 +364,7 @@ export const DEFAULT_CONFIG: Config = {
   },
   uiLanguage: "auto",
   translationHub: {
+    enabled: true,
     shortcut: DEFAULT_TRANSLATION_HUB_SHORTCUT_KEY,
     selectedProviderIds: null,
     sourceCode: null,
@@ -365,6 +373,11 @@ export const DEFAULT_CONFIG: Config = {
   },
   glossary: { ...DEFAULT_GLOSSARY_CONFIG },
   builtInAi: { models: {} },
+  difficultWords: {
+    enabled: !__PURE_BUILD__,
+    shortcut: DEFAULT_DIFFICULT_WORDS_SHORTCUT_KEY,
+    lookupActionId: BUILT_IN_DICTIONARY_ACTION_ID,
+  },
 }
 
 /**

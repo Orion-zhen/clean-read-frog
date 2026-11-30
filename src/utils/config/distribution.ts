@@ -152,6 +152,7 @@ export function normalizeConfigForDistribution(config: Config): Config {
   const normalizedConfig: Config = {
     ...config,
     builtInAi: { models: {} },
+    difficultWords: { ...config.difficultWords, enabled: false },
     providersConfig,
     languageDetection,
     translationHub: {

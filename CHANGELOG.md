@@ -1,5 +1,117 @@
 # @read-frog/extension
 
+## 1.63.1
+
+### Patch Changes
+
+- [#2615](https://github.com/mengxi-ream/read-frog/pull/2615) [`e56ed8a`](https://github.com/mengxi-ream/read-frog/commit/e56ed8a504cb71ee52483ef16c735b7bae454fab) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - perf(difficult-words): stop asking the server whether a signed-out reader can use difficult words
+  
+  When the browser has no Read Frog session cookie, the extension now answers "signed out" without sending a request. Opening the popup also uses the saved answer instead of asking the server each time; signing in or out still clears the saved answer.
+
+- [#2619](https://github.com/mengxi-ream/read-frog/pull/2619) [`59d2474`](https://github.com/mengxi-ream/read-frog/commit/59d24740729c04e39bf858fc814be6b5d921df81) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(providers): update Jalapeno Cloud description to GLM-5.3 40% off
+
+- [#2611](https://github.com/mengxi-ream/read-frog/pull/2611) [`189b277`](https://github.com/mengxi-ream/read-frog/commit/189b277b745510ae8db5c15dffcd43f165e82190) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(providers): add Qwen3.7 Max and move off the Gemini 2.5 models Google is retiring
+  
+  Add Qwen3.7 Max on Alibaba. Google stops serving `gemini-2.5-pro` and `gemini-2.5-flash` on 2026-12-01 and DeepSeek has retired `deepseek-v4-flash`, so saved providers that use them move to Gemini 3.8 Flash, Gemini 3.5 Flash-Lite and `deepseek-flash`.
+
+- [#2596](https://github.com/mengxi-ream/read-frog/pull/2596) [`100a559`](https://github.com/mengxi-ream/read-frog/commit/100a5598ac3d7a1f1660892be2d59a1e57cfa58b) Thanks [@taiiiyang](https://github.com/taiiiyang)! - feat(subtitles): translate Prime Video subtitles, on primevideo.com and on Amazon's US, UK, German and Japanese stores, starting from the subtitles in the language spoken and kept in time past the logo card that opens each title, with their own translate-on-open switch
+
+- [#2618](https://github.com/mengxi-ream/read-frog/pull/2618) [`a4ed405`](https://github.com/mengxi-ream/read-frog/commit/a4ed405377818c841cdfba8e8a770fa3ec6ef55d) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(subtitles): let the subtitle word card take clicks while the video is fullscreen
+  
+  On sites that make the player itself fullscreen, such as X and Bilibili, the card that opens from a subtitle word showed over the video, but Chrome sent clicks on it to the player underneath. The card now moves into the fullscreen player, and back out when fullscreen ends.
+
+- [#2609](https://github.com/mengxi-ream/read-frog/pull/2609) [`566ed6d`](https://github.com/mengxi-ream/read-frog/commit/566ed6d599affc90f5daff7c7dea8c6b6506e4c8) Thanks [@iF2007](https://github.com/iF2007)! - fix(site-rules): translate X Articles in the updated Tailwind web app
+
+## 1.63.0
+
+### Minor Changes
+
+- [#2450](https://github.com/mengxi-ream/read-frog/pull/2450) [`45cc5f1`](https://github.com/mengxi-ream/read-frog/commit/45cc5f1ecc950b7f6abf90f2b79dfa850f102345) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(difficult-words): highlight the words on a page you probably don't know, from the popup, the floating button or a shortcut. Click one to look it up, mark the ones you know so they stay unhighlighted on every page, and set your reading level per language in the new Difficult words settings page.
+
+### Patch Changes
+
+- [#2600](https://github.com/mengxi-ream/read-frog/pull/2600) [`352f433`](https://github.com/mengxi-ream/read-frog/commit/352f4338b8f2eb38f3f600438a93cc802bf772d9) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(options): remove the always-on switch from Built-in AI model cards, which could not be turned off
+
+- [#2598](https://github.com/mengxi-ream/read-frog/pull/2598) [`64ec1f8`](https://github.com/mengxi-ream/read-frog/commit/64ec1f838e620d6315a5ac74f59d9f02c5c0d3a9) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(context-menu): read aloud the text the menu was opened on, even if the page's selection changed while the menu was open
+
+- [#2602](https://github.com/mengxi-ream/read-frog/pull/2602) [`efb9d51`](https://github.com/mengxi-ream/read-frog/commit/efb9d51a6403d049e43b31a9782365ef97838c41) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(subtitles): send subtitle batches as numbered cues so Claude Haiku translates every line
+
+- [#2601](https://github.com/mengxi-ream/read-frog/pull/2601) [`e210720`](https://github.com/mengxi-ream/read-frog/commit/e210720ccbe9154b766dc6d1d9629cc5f9ff5a9b) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(subtitles): make the YouTube subtitles switch work after going into or out of Shorts
+
+## 1.62.1
+
+### Patch Changes
+
+- [#2590](https://github.com/mengxi-ream/read-frog/pull/2590) [`98cc951`](https://github.com/mengxi-ream/read-frog/commit/98cc9518a8ac58a1a8f29af2218a17028537b732) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - chore(firefox): republish the Firefox build under a new version number. The extension itself has not changed
+
+## 1.62.0
+
+### Minor Changes
+
+- [#2588](https://github.com/mengxi-ream/read-frog/pull/2588) [`6e0f23e`](https://github.com/mengxi-ream/read-frog/commit/6e0f23efb2480e8d7e38f14bd5f4a34d8c60ef91) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(hosted-ai): show a failed Built-in AI request's ID, with a button that copies it
+  
+  When a Built-in AI request fails, the error now shows its request ID with a copy button beside it. Put the ID in a bug report and we can find that exact request. It shows wherever the error does: the selection toolbar's translation and AI action panels, the word lookup card in video subtitles, the Translation Hub cards, the error card of a paragraph page translation could not translate, the error under a video's subtitles (with the ID in its tooltip), the failed video summary in the subtitles sidebar, and the message when a translated subtitles download fails. Input translation used to fail without a word when Built-in AI had a problem; it now says so in a message with the ID. Messages that already say what to do, such as log in, upgrade, quota used up or try another model, show no ID, and neither do errors from your own API keys or the free translation services.
+
+- [#2580](https://github.com/mengxi-ream/read-frog/pull/2580) [`bc7e1c2`](https://github.com/mengxi-ream/read-frog/commit/bc7e1c25055ff590949b28f33a16c3d6fce6c80b) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(options): add a Usage page with your plan and AI quota, and open settings on Preference
+  
+  Settings now has a Usage page, first in the sidebar. It shows your account and plan, your Built-in AI quota and your AI subtitles quota in one place. Pro and Ultra subscribers get a Manage subscription button. A free account gets an Upgrade button, and someone not logged in gets a Log in button with a note that logging in gives free AI quota every week. The quota sections on the API Providers and Video Subtitles pages moved here. With video subtitles turned off in simple mode, the page leaves out the AI subtitles quota. Opening settings now lands on Preference instead of API Providers.
+
+- [#2578](https://github.com/mengxi-ream/read-frog/pull/2578) [`2f8e5ae`](https://github.com/mengxi-ream/read-frog/commit/2f8e5ae53152bcb161a4fd7bdf904f9fadf7c3a5) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(options): add simple mode to turn off the features you don't use
+  
+  A new Simple mode page under Advanced in the options has a switch for each feature: Custom AI Actions, Page Translation (and its Hover translation), Video Subtitles, Input Translation, Floating Button, Selection Toolbar (and its Word annotation, Selection translation with Note suggestions, and Speak), Context Menu, Translation Hub and Glossary. A feature you turn off is as if it weren't installed: it no longer shows on web pages and its shortcuts do nothing. Its settings are kept, so turning it back on brings everything back as it was. Its pages leave the options sidebar, except the Custom AI Actions page and Page Translation's pages. Page Translation's pages stay because selection translation, input translation and the Translation Hub use its prompts, translation queue and cache. The popup has a new Simple mode button at the top that opens the same switches. With Page Translation off, the popup hides its page translation controls, and the context menu has no item to translate the page. A click on the floating button, when it is set to translate the page, then shows a message beside it that Page Translation is turned off in Simple mode, with a button that goes to its switch. A message beside a button near the edge of the page, such as the floating button's, no longer shrinks to a narrow column. With Custom AI Actions off, the selection toolbar, its ⋮ menu and the context menu no longer show AI actions, and on the Shortcuts page their keys show a Turn on link. The ⋮ button in the selection toolbar now only shows when its menu has something in it. The Enable switches at the top of the feature pages are gone, because Simple mode has them now, and a link to turn a feature on, such as on the Shortcuts page, goes to its switch there. The hide menus of the selection toolbar and the floating button now also name Options → Simple mode as a place to turn them back on. Turning off the whole selection toolbar, here or by hiding it on all sites, now also turns off its shortcuts; hiding it until reload or on one site keeps them. The popup no longer has its own Discord and blog buttons: What's New is now the first item under More, with a dot when there is a post you haven't read, and Discord is still under More.
+
+### Patch Changes
+
+- [#2566](https://github.com/mengxi-ream/read-frog/pull/2566) [`0e67035`](https://github.com/mengxi-ream/read-frog/commit/0e67035564bf9e026dbdc626ef4f87884f99edb4) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(built-in-ai): run Built-in AI on Claude Haiku 5.5 instead of GPT-6 Luna
+  
+  New installs start every Built-in AI feature on Claude Haiku 5.5. When you update, every feature, selection toolbar action, language detection and Translation Hub card that runs on GPT-6 Luna moves to Claude Haiku 5.5, including ones you picked yourself. A Translation Hub card for GPT-6 Luna merges into an existing Claude Haiku 5.5 card. Features on DeepSeek V4.1 Flash, GPT-6.2 Sol, Claude Sonnet 5.5 or your own providers stay where they are. A reasoning level you set for GPT-6 Luna does not carry over: Claude Haiku 5.5 starts on its own default, and switching back to GPT-6 Luna brings back its level.
+
+- [#2585](https://github.com/mengxi-ream/read-frog/pull/2585) [`3097558`](https://github.com/mengxi-ream/read-frog/commit/309755832b3612ad43bd10eb3365be52fcb08d4e) Thanks [@xuing](https://github.com/xuing)! - fix(tts): when Chrome closes the audio player just as a sentence starts, reading aloud reopens it and plays the sentence instead of failing. If playback still fails, the toast says so in plain words instead of showing Chrome's message, and no uncaught error is left in the console. Pressing stop or starting other speech while the player reopens no longer lets the old audio play
+
+- [#2582](https://github.com/mengxi-ream/read-frog/pull/2582) [`a8a660c`](https://github.com/mengxi-ream/read-frog/commit/a8a660cf478d793c497f6833ff243669c075386e) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(hover-translation): a click or another key while the hover translation key is held now cancels it on every page, so Ctrl+clicking a link or card, or pressing Ctrl+A, no longer translates the paragraph under the pointer
+
+- [#2589](https://github.com/mengxi-ream/read-frog/pull/2589) [`c82addc`](https://github.com/mengxi-ream/read-frog/commit/c82addc14da5002aadee22afb01ac9842a69e202) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(providers): update the Jalapeno Cloud sponsor offer to its Black Friday Flash discount
+
+- [#2586](https://github.com/mengxi-ream/read-frog/pull/2586) [`103c908`](https://github.com/mengxi-ream/read-frog/commit/103c9083c9f3d597ee7536fbfe6fb3949d5f79b1) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(page-translation): read the page context once, not once per paragraph
+
+- [#2587](https://github.com/mengxi-ream/read-frog/pull/2587) [`bf8c15a`](https://github.com/mengxi-ream/read-frog/commit/bf8c15a1b312884743c0944d233551552fd597df) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(subtitles): translate the sentence in a subtitle word lookup the same way the subtitles do
+
+- [#2583](https://github.com/mengxi-ream/read-frog/pull/2583) [`284a532`](https://github.com/mengxi-ream/read-frog/commit/284a532712ec9cfd139cfe4e783f5932ca3ab661) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(translation): keep a translation styled smaller than its heading from stretching to full width
+
+## 1.61.2
+
+### Patch Changes
+
+- [#2561](https://github.com/mengxi-ream/read-frog/pull/2561) [`7f51190`](https://github.com/mengxi-ream/read-frog/commit/7f5119082a54ed199f987fac0d575cc48129557c) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - style(providers): show the colored Claude logo for the Anthropic provider and Claude models
+
+- [#2562](https://github.com/mengxi-ream/read-frog/pull/2562) [`b671615`](https://github.com/mengxi-ream/read-frog/commit/b6716150ad51ab77ffe80aa4a1f8a664bce12a8c) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(context-menu): make the right-click actions on a selection work in the readfrog.app ebook reader
+
+- [#2572](https://github.com/mengxi-ream/read-frog/pull/2572) [`0fe2a30`](https://github.com/mengxi-ream/read-frog/commit/0fe2a3080ddcae9d83dbacdd4f4c917fc4c0235e) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(providers): let guests pick the Built-in AI models signing in unlocks
+  
+  Logged-out users can now choose Built-in AI models in the provider menus, the popup and the options page instead of seeing them grayed out. Only models that need a plan the account would still lack after signing in, such as the Ultra models, stay locked, the same as for a free account. The menus' "LLM Models" group is now called "Third-party Models".
+
+- [#2536](https://github.com/mengxi-ream/read-frog/pull/2536) [`38ed1d0`](https://github.com/mengxi-ream/read-frog/commit/38ed1d0498ab7e0159b6841df51dfe051aa73599) Thanks [@taiiiyang](https://github.com/taiiiyang)! - fix(subtitles): keep the subtitles a reader picks before an embedded video first plays. With subtitles set to start automatically, the first play of an X or embedded YouTube video replaced AI subtitles asked for beforehand with the video's own captions and turned back on subtitles the reader had switched off
+
+- [#2565](https://github.com/mengxi-ream/read-frog/pull/2565) [`8f83fb6`](https://github.com/mengxi-ream/read-frog/commit/8f83fb6867ae844090b2efe83ab381d27444d8e4) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(providers): add GPT-6.2, Fable 5.2 and Gemini 4 models and drop retired ones
+  
+  Add GPT-6.2 Sol and Astra, Claude Fable 5.2, Gemini 4 Carbon, Hydrogen and Neon, Nova 2 Lite and Fable 5.2 on Bedrock, GLM 5.3 on Mistral, and DeepSeek V4.1 Flash on OpenRouter, DeepInfra, Hugging Face, AtlasCloud and Alibaba, with thinking turned off like V4 Flash. Drop the models OpenAI, Anthropic, Google, Moonshot, Groq, Cerebras and Mistral have shut down, and move providers that used them to the recommended replacement. Moonshot now defaults to Kimi K3, because Kimi K2.6 is closed to new Kimi accounts. DeepSeek now defaults to `deepseek-flash`, which serves V4.1 Flash, and providers on the retired `deepseek-v4-flash` move to it.
+
+- [#2564](https://github.com/mengxi-ream/read-frog/pull/2564) [`c8f922c`](https://github.com/mengxi-ream/read-frog/commit/c8f922c5b26dc6c015f22c19cc7457109ffb1d15) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(selection): keep page content added after Read Frog's UI in Cmd/Ctrl+A on Chrome
+
+- [#2573](https://github.com/mengxi-ream/read-frog/pull/2573) [`b3f0ad0`](https://github.com/mengxi-ream/read-frog/commit/b3f0ad0a0c64ba235b5dac0216ee500314a5864c) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(subtitles): show translations right away at the start of a video and after a seek
+  
+  AI subtitles now send every line of the next 30 seconds at once, instead of one batch at a time. A line about to show before its AI translation arrives gets a Microsoft machine translation in the meantime. A line already on screen keeps that translation until it ends, and the transcript shows the AI translation at once. A batch that fails is now sent again 10 seconds later, or as soon as another batch comes back, instead of leaving its lines untranslated. While the line on screen has failed and no batch has come back since, the error shows in place of the subtitles, and it goes away by itself once a batch comes back. When the error is one every later batch would get too, such as a wrong key (401), an empty balance (402, or an OpenAI account with no balance), no permission (403), a wrong model (404), or Built-in AI refusing, translation stops at the first failure: the machine translations are removed, and the error stays on screen in place of the subtitles until you come back to the tab or change the subtitles provider. A subtitle error from a provider with your own key now starts with that provider's name, such as "OpenAI: You exceeded your current quota…", so it does not read as Read Frog's own. For a wrong key or no permission (401, 403), a rate limit (429) or a server error (500, 502, 503), the error now says so in Read Frog's words, as it was meant to; other errors, and an empty balance, keep the provider's own message. A long error is now cut short at the player's edge, with the whole text on hover. An OpenAI account with no balance is no longer retried as a rate limit for several minutes. Looking up a word in a subtitle now uses only the original line as context.
+
+- [#2575](https://github.com/mengxi-ream/read-frog/pull/2575) [`b5a29b9`](https://github.com/mengxi-ream/read-frog/commit/b5a29b9de19f80904320c8a3d7fb411ff5bfb946) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(i18n): update outdated Built-in AI and provider copy across locales
+  
+  Updates Built-in AI standard and Ultra model descriptions, reserves "Built-in" wording for Read Frog's hosted models instead of preset third-party providers, unifies Built-in model labels across all 10 locales, and updates outdated OpenAI and API key warning copy.
+
+- [#2559](https://github.com/mengxi-ream/read-frog/pull/2559) [`2554145`](https://github.com/mengxi-ream/read-frog/commit/2554145419941c7561f450bca3834818ba6113d2) Thanks [@taiiiyang](https://github.com/taiiiyang)! - feat(subtitles): request AI subtitles on X videos whose player shows no media id, such as uploads with a custom cover and live broadcast replays in a post. The server transcribes the post's only video. A replay's own captions arrive only a few seconds ahead of playback, so it now gets AI subtitles instead of a translation of its first seconds; GIFs and broadcasts still live get none
+
+- [#2539](https://github.com/mengxi-ream/read-frog/pull/2539) [`85008c1`](https://github.com/mengxi-ream/read-frog/commit/85008c1b7e92834878fb963245cdbf61dc037993) Thanks [@taiiiyang](https://github.com/taiiiyang)! - feat(subtitles): request AI subtitles on X (Twitter) videos. A post with several videos transcribes the one being played, live broadcasts are turned away, a transcript of another video shows its own message instead of the wrong subtitles, and moving the pointer over another video while AI subtitles load no longer drops them
+
+- [#2569](https://github.com/mengxi-ream/read-frog/pull/2569) [`a5d61fb`](https://github.com/mengxi-ream/read-frog/commit/a5d61fb69629fb981eba04df1bb6829e7b489ccd) Thanks [@taiiiyang](https://github.com/taiiiyang)! - fix(subtitles): show the Read Frog subtitles button on videos in X's media view, the full-screen viewer that opens over a post, so their captions can be translated and AI subtitles requested there too
+
 ## 1.61.1
 
 ### Patch Changes

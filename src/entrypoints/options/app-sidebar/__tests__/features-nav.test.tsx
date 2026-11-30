@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router"
 import { beforeAll, describe, expect, it } from "vitest"
@@ -20,13 +21,15 @@ beforeAll(() => {
 
 function renderNavigation() {
   return render(
-    <MemoryRouter initialEntries={["/page-translation"]}>
-      <SidebarProvider>
-        <TooltipProvider>
-          <FeaturesNav />
-        </TooltipProvider>
-      </SidebarProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/page-translation"]}>
+        <SidebarProvider>
+          <TooltipProvider>
+            <FeaturesNav />
+          </TooltipProvider>
+        </SidebarProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -44,6 +47,9 @@ describe("translation navigation", () => {
   it.skipIf(!__PURE_BUILD__)("removes the official PDF service link from Pure", () => {
     renderNavigation()
     expect(screen.queryByText("options.tools.pdfTranslation")).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("link", { name: "options.difficultWords.title" }),
+    ).not.toBeInTheDocument()
     expect(
       screen
         .getAllByRole("link")

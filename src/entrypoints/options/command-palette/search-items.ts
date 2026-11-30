@@ -1,9 +1,11 @@
 import type { GeneratedI18nStructure } from "#i18n"
 import type { DistributionCapability } from "@/utils/distribution"
+import type { FeatureTag } from "@/utils/features"
 import { isDistributionCapabilityEnabled } from "@/utils/distribution"
 import {
   CUSTOM_ACTION_LAYOUT_SECTION_ID,
   CUSTOM_ACTION_NOTEBASE_SECTION_ID,
+  SIMPLE_MODE_SECTION_ID,
 } from "@/utils/navigation"
 
 type I18nKey = keyof GeneratedI18nStructure
@@ -15,6 +17,16 @@ export interface SearchItem {
   descriptionKey?: string
   pageKey: string
   requiredCapabilities?: readonly DistributionCapability[]
+  /**
+   * The feature a section belongs to when its page does not, so simple mode takes it away
+   * with that feature, like the feature's pages: choosing it lands on the feature's switch.
+   */
+  feature?: FeatureTag
+  /**
+   * Found only while its section is shown. difficultWords: while the feature is open to the
+   * account (in testing, its page is hidden too). sidePanel: in browsers with a side panel.
+   */
+  gate?: "difficultWords" | "sidePanel"
 }
 
 type SearchItemDefinition = Omit<SearchItem, "titleKey" | "descriptionKey" | "pageKey"> & {
@@ -26,10 +38,19 @@ type SearchItemDefinition = Omit<SearchItem, "titleKey" | "descriptionKey" | "pa
 const SEARCH_ITEM_DEFINITIONS = [
   // Advanced page
   {
-    sectionId: "glossary-enabled",
+    // The page's list of switches, under the description that says what turning a feature off
+    // does. Not its first row: the row a link names lights up as the one it pointed at.
+    sectionId: SIMPLE_MODE_SECTION_ID,
+    route: "/advanced/simple-mode",
+    titleKey: "options.simpleMode.title",
+    descriptionKey: "options.simpleMode.pageDescription",
+    pageKey: "options.simpleMode.title",
+  },
+  {
+    sectionId: "glossary-applies-to",
     route: "/advanced/glossary",
-    titleKey: "options.advanced.glossary.enable.title",
-    descriptionKey: "options.advanced.glossary.enable.description",
+    titleKey: "options.advanced.glossary.appliesTo.title",
+    descriptionKey: "options.advanced.glossary.appliesTo.description",
     pageKey: "options.advanced.glossary.title",
   },
   {
@@ -38,6 +59,23 @@ const SEARCH_ITEM_DEFINITIONS = [
     titleKey: "options.advanced.glossary.library.title",
     descriptionKey: "options.advanced.glossary.library.description",
     pageKey: "options.advanced.glossary.title",
+  },
+  // Usage page
+  {
+    sectionId: "built-in-ai-usage",
+    route: "/usage",
+    requiredCapabilities: ["hostedAi"],
+    titleKey: "options.apiProviders.builtInAiUsage.title",
+    pageKey: "options.usage.title",
+  },
+  {
+    sectionId: "subtitles-ai-quota",
+    route: "/usage",
+    requiredCapabilities: ["aiSubtitles"],
+    feature: "videoSubtitles",
+    titleKey: "options.videoSubtitles.aiQuota.title",
+    descriptionKey: "options.videoSubtitles.aiQuota.description",
+    pageKey: "options.usage.title",
   },
   // Preference page
   {
@@ -145,6 +183,15 @@ const SEARCH_ITEM_DEFINITIONS = [
     pageKey: "options.shortcuts.title",
   },
   {
+    sectionId: "difficult-words-shortcut",
+    route: "/shortcuts",
+    titleKey: "options.shortcuts.difficultWords.title",
+    descriptionKey: "options.shortcuts.difficultWords.description",
+    pageKey: "options.shortcuts.title",
+    gate: "difficultWords",
+    requiredCapabilities: ["difficultWords"],
+  },
+  {
     sectionId: "selection-translation-shortcut",
     route: "/shortcuts",
     titleKey: "options.shortcuts.selectionTranslation.title",
@@ -199,7 +246,9 @@ const SEARCH_ITEM_DEFINITIONS = [
     sectionId: "provider-config",
     route: "/api-providers",
     titleKey: "options.apiProviders.configTitle",
-    descriptionKey: "options.apiProviders.description",
+    descriptionKey: __PURE_BUILD__
+      ? "options.apiProviders.descriptionPure"
+      : "options.apiProviders.description",
     pageKey: "options.apiProviders.title",
   },
   {
@@ -394,13 +443,6 @@ const SEARCH_ITEM_DEFINITIONS = [
 
   // Floating Button page
   {
-    sectionId: "floating-button-toggle",
-    route: "/floating-button",
-    titleKey: "options.floatingButton.enable.title",
-    descriptionKey: "options.floatingButton.enable.description",
-    pageKey: "options.floatingButton.title",
-  },
-  {
     sectionId: "floating-button-side",
     route: "/floating-button",
     titleKey: "options.floatingButton.display.side.title",
@@ -417,19 +459,13 @@ const SEARCH_ITEM_DEFINITIONS = [
   {
     sectionId: "floating-button-click-action",
     route: "/floating-button",
+    gate: "sidePanel",
     titleKey: "options.floatingButton.clickAction.title",
     descriptionKey: "options.floatingButton.clickAction.description",
     pageKey: "options.floatingButton.title",
   },
 
   // Selection Toolbar page
-  {
-    sectionId: "selection-toolbar-toggle",
-    route: "/selection-toolbar",
-    titleKey: "options.selectionToolbar.enable.title",
-    descriptionKey: "options.selectionToolbar.enable.description",
-    pageKey: "options.selectionToolbar.title",
-  },
   {
     // Titled with the section, so "translate" and "speak" both find the rows that switch
     // them on without either row's one-word title standing alone in the results.
@@ -442,7 +478,7 @@ const SEARCH_ITEM_DEFINITIONS = [
   {
     sectionId: "selection-toolbar-note-suggestion",
     route: "/selection-toolbar",
-    titleKey: "options.selectionToolbar.actions.noteSuggestion.title",
+    titleKey: "options.simpleMode.features.selectionToolbar.translate.noteSuggestion.title",
     descriptionKey: "options.selectionToolbar.actions.noteSuggestion.description",
     pageKey: "options.selectionToolbar.title",
     requiredCapabilities: ["noteSuggestion"],
@@ -476,22 +512,13 @@ const SEARCH_ITEM_DEFINITIONS = [
     pageKey: "options.selectionToolbar.title",
   },
 
-  // Context Menu page
-  {
-    sectionId: "context-menu-translate",
-    route: "/context-menu",
-    titleKey: "options.contextMenu.enable.title",
-    descriptionKey: "options.contextMenu.enable.description",
-    pageKey: "options.contextMenu.title",
-  },
-
   // Input Translation page
   {
-    // Titled with the section, so the row that reads "Enable" is still findable on its own.
+    // Titled with the section, so "trigger" finds what the three presses are.
     sectionId: "input-translation-trigger",
     route: "/input-translation",
     titleKey: "options.inputTranslation.trigger.title",
-    descriptionKey: "options.inputTranslation.trigger.enable.description",
+    descriptionKey: "options.inputTranslation.trigger.description",
     pageKey: "options.inputTranslation.title",
   },
   {
@@ -538,14 +565,6 @@ const SEARCH_ITEM_DEFINITIONS = [
     titleKey: "options.videoSubtitles.preference.pauseOnHover.title",
     descriptionKey: "options.videoSubtitles.preference.pauseOnHover.description",
     pageKey: "options.videoSubtitles.title",
-  },
-  {
-    sectionId: "subtitles-ai-quota",
-    route: "/video-subtitles",
-    titleKey: "options.videoSubtitles.aiQuota.title",
-    descriptionKey: "options.videoSubtitles.aiQuota.description",
-    pageKey: "options.videoSubtitles.title",
-    requiredCapabilities: ["aiSubtitles"],
   },
   {
     // Its own page, drilled into from the Video Subtitles page's Subtitle style section.
@@ -598,6 +617,35 @@ const SEARCH_ITEM_DEFINITIONS = [
     titleKey: "options.videoSubtitles.cache.clearCache.title",
     descriptionKey: "options.videoSubtitles.cache.clearCache.description",
     pageKey: "options.videoSubtitles.title",
+  },
+
+  // Difficult words page
+  {
+    sectionId: "difficult-words-enable",
+    route: "/difficult-words",
+    titleKey: "options.difficultWords.enable.title",
+    descriptionKey: "options.difficultWords.enable.description",
+    pageKey: "options.difficultWords.title",
+    gate: "difficultWords",
+    requiredCapabilities: ["difficultWords"],
+  },
+  {
+    sectionId: "difficult-words-lookup-action",
+    route: "/difficult-words",
+    titleKey: "options.difficultWords.lookupAction.title",
+    descriptionKey: "options.difficultWords.lookupAction.description",
+    pageKey: "options.difficultWords.title",
+    gate: "difficultWords",
+    requiredCapabilities: ["difficultWords"],
+  },
+  {
+    sectionId: "difficult-words-levels",
+    route: "/difficult-words",
+    titleKey: "options.difficultWords.levels.title",
+    descriptionKey: "options.difficultWords.levels.description",
+    pageKey: "options.difficultWords.title",
+    gate: "difficultWords",
+    requiredCapabilities: ["difficultWords"],
   },
 
   // Text to Speech page

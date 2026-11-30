@@ -2,14 +2,16 @@ import type { ReactNode } from "react"
 import type { ProviderConfig } from "@/types/config/provider"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
+import { useAtomValue } from "jotai"
 import ProviderSelector from "@/components/llm-providers/provider-selector"
 import { SetApiKeyWarning } from "@/components/llm-providers/set-api-key-warning"
 import {
   useCustomActionProviders,
   useFeatureProvider,
 } from "@/components/llm-providers/use-feature-providers"
+import { configAtom } from "@/utils/atoms/config"
 import {
-  AVAILABLE_FEATURE_KEYS,
+  getShownFeatureKeys,
   getFeatureDescriptionI18nKey,
   getFeatureLabelI18nKey,
 } from "@/utils/constants/feature-providers"
@@ -123,12 +125,13 @@ function CustomActionProviderItems() {
 }
 
 export function FeatureProvidersConfig() {
+  const config = useAtomValue(configAtom)
   return (
     <ConfigSection
       id="feature-providers"
       title={i18n.t("options.apiProviders.featureProviders.title")}
     >
-      {AVAILABLE_FEATURE_KEYS.map((featureKey) => (
+      {getShownFeatureKeys(config).map((featureKey) => (
         <FeatureProviderItem key={featureKey} featureKey={featureKey} />
       ))}
       <CustomActionProviderItems />

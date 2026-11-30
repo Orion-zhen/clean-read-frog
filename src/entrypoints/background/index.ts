@@ -27,6 +27,7 @@ import {
   setUpDatabaseCleanup,
 } from "./db-cleanup"
 import { setupDiagnosticsHandlers } from "./diagnostics"
+import { setupDifficultWordsHandlers } from "./difficult-words"
 import { setupEdgeTTSMessageHandlers } from "./edge-tts"
 import { setupFeatureUsedEventHandlers } from "./feature-used-event"
 import { setupGlossaryMessageHandlers } from "./glossary"
@@ -171,6 +172,7 @@ export default defineBackground({
     proxyFetch()
     if (!__PURE_BUILD__) {
       setupHostedAiStatusHandler()
+      setupDifficultWordsHandlers()
       setupNotebasePendingSaveProcessor(() => backgroundReady)
     }
     setupGlossaryMessageHandlers()

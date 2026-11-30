@@ -9,6 +9,7 @@ import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { getBuiltInActions } from "@/utils/custom-actions"
 import { IS_PURE_BUILD } from "@/utils/distribution"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/providers/provider-registry"
+import { testSeries as v129TestSeries } from "./example/v129"
 
 describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
   beforeEach(async () => {
@@ -27,6 +28,25 @@ describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
       expect(enabledProviderIds).toContain(action.providerId)
     }
     expect(config.selectionToolbar.noteSuggestion.enabled).toBe(false)
+    expect(config.difficultWords.enabled).toBe(false)
+  })
+
+  it("upgrades a v129 config without losing local credentials or enabling cloud features", async () => {
+    const config = await migrateConfig(
+      structuredClone(v129TestSeries["complex-config-from-v020"]!.config),
+      129,
+    )
+    expect(config.pageTranslation.enabled).toBe(true)
+    expect(config.customActions.enabled).toBe(true)
+    expect(config.videoSubtitles.platforms.primevideo).toBe("off")
+    expect(config.difficultWords.enabled).toBe(false)
+    expect(config.selectionToolbar.noteSuggestion.enabled).toBe(false)
+    expect(
+      config.providersConfig.find((provider) => provider.id === "openai-default"),
+    ).toMatchObject({
+      apiKey: "sk-custom-prompt-key",
+      model: { isCustomModel: true, customModel: "translate-gpt-custom" },
+    })
   })
 
   it("keeps saved preferences while replacing official-only services on startup", async () => {
@@ -46,6 +66,8 @@ describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
     saved.videoSubtitles.providerId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
     saved.pageTranslation.providerId = DEFAULT_PROVIDER_CONFIG.jalapenocloud.id
     saved.selectionToolbar.noteSuggestion.enabled = true
+    saved.difficultWords.enabled = true
+    saved.pageTranslation.enabled = false
     saved.selectionToolbar.builtInActions.dictionary.providerId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
     saved.selectionToolbar.builtInActions.dictionary.notebaseConnection = {
       notebaseId: "dictionary",
@@ -76,6 +98,7 @@ describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
     expect(config).toEqual(imported)
     expect(await storage.getItem(`local:${CONFIG_STORAGE_KEY}`)).toEqual(config)
     expect(config.language.targetCode).toBe("ja")
+    expect(config.pageTranslation.enabled).toBe(false)
     expect(config.builtInAi.models).toEqual({})
     expect(config.translationHub.selectedProviderIds).toEqual([
       DEFAULT_PROVIDER_CONFIG["microsoft-translate"].id,
@@ -89,5 +112,6 @@ describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
     )
     expect(config.selectionToolbar.builtInActions.dictionary.notebaseConnection).toBeUndefined()
     expect(config.selectionToolbar.noteSuggestion.enabled).toBe(false)
+    expect(config.difficultWords.enabled).toBe(false)
   })
 })

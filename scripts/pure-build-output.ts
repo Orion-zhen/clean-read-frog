@@ -17,6 +17,9 @@ const FORBIDDEN_SOURCE_MODULE_PATTERNS = [
   "/src/entrypoints/background/hosted-ai-status.ts",
   "/src/entrypoints/background/notebase-pending-save.ts",
   "/src/utils/subtitles/ai/",
+  "/src/entrypoints/background/difficult-words.ts",
+  "/src/entrypoints/options/pages/usage/",
+  "/src/entrypoints/content-runtime/selection/difficult-words/",
   "/src/utils/config/migration-scripts/v097-to-v098.ts",
   "/src/utils/config/migration-scripts/v122-to-v123.ts",
   "/src/utils/hosted-ai/upgrade-plan.ts",
@@ -67,8 +70,23 @@ const PURE_GATEWAY_REPLACEMENTS = {
   "/src/entrypoints/options/app-sidebar/whats-new-footer.tsx": `
     export const WhatsNewFooter = () => null;
   `,
-  "/src/entrypoints/popup/components/blog-notification.tsx": `
-    export default () => null;
+  "/src/entrypoints/popup/components/use-latest-blog-post.ts": `
+    export const useLatestBlogPost = () => ({ hasNewPost: false, open: async () => {} });
+  `,
+  "/src/entrypoints/content-runtime/selection/difficult-words/index.tsx": `
+    export const DifficultWords = () => null;
+  `,
+  "/src/entrypoints/background/difficult-words.ts": `
+    export const setupDifficultWordsHandlers = () => {};
+    export const clearDifficultWordsAccessCache = async () => {};
+    export const noteDifficultWordsAccount = async () => {};
+  `,
+  "/src/utils/auth/safari-session.ts": `
+    export const fetchWithSessionToken = (...args) => fetch(...args);
+    export const onSessionCookiesChange = () => {};
+  `,
+  "/src/utils/subtitles/ai/ai-subtitles-context.ts": `
+    export const resolveAiSubtitlesContext = () => null;
   `,
   "/src/entrypoints/options/pages/custom-actions/components/intro-video-button.tsx": `
     export const IntroVideoButton = () => null;
@@ -168,6 +186,8 @@ const PURE_GATEWAY_ALLOWED_IMPORTER_PATTERNS: Record<
   ],
   "/src/components/ui/selection-popover/review-due-tab.tsx": [
     "/src/components/custom-action/custom-action-panel.tsx",
+    "/src/entrypoints/content-runtime/selection/selection-toolbar/custom-action-button/provider.tsx",
+    "/src/entrypoints/subtitles.content/learning/word-lookup-card.tsx",
     "/src/entrypoints/content-runtime/selection/selection-toolbar/translate-button/provider.tsx",
   ],
   "/src/components/custom-action/save-to-notebase-button.tsx": [
@@ -188,7 +208,21 @@ const PURE_GATEWAY_ALLOWED_IMPORTER_PATTERNS: Record<
   "/src/entrypoints/options/app-sidebar/whats-new-footer.tsx": [
     "/src/entrypoints/options/app-sidebar/index.tsx",
   ],
-  "/src/entrypoints/popup/components/blog-notification.tsx": ["/src/entrypoints/popup/app.tsx"],
+  "/src/entrypoints/popup/components/use-latest-blog-post.ts": [
+    "/src/entrypoints/popup/components/more-menu.tsx",
+  ],
+  "/src/entrypoints/content-runtime/selection/difficult-words/index.tsx": [
+    "/src/entrypoints/content-runtime/selection/app.tsx",
+  ],
+  "/src/entrypoints/background/difficult-words.ts": [
+    "/src/entrypoints/background/index.ts",
+    "/src/entrypoints/background/proxy-fetch.ts",
+  ],
+  "/src/utils/auth/safari-session.ts": ["/src/entrypoints/background/proxy-fetch.ts"],
+  "/src/utils/subtitles/ai/ai-subtitles-context.ts": [
+    "/src/entrypoints/subtitles.content/platforms/xcom/config.ts",
+    "/src/entrypoints/subtitles.content/platforms/youtube/config.ts",
+  ],
   "/src/entrypoints/options/pages/custom-actions/components/intro-video-button.tsx": [
     "/src/entrypoints/options/pages/custom-actions/custom-actions-config.tsx",
   ],
@@ -198,7 +232,7 @@ const PURE_GATEWAY_ALLOWED_IMPORTER_PATTERNS: Record<
     "/src/components/user-account-menu/",
     "/src/utils/subtitles/ai/",
     "/src/entrypoints/options/pages/custom-actions/action-config-form/notebase-connection-field.tsx",
-    "/src/entrypoints/options/pages/video-subtitles/ai-quota/",
+    "/src/entrypoints/options/pages/usage/ai-subtitles-usage/index.tsx",
     "/src/components/custom-action/save-to-notebase-button.tsx",
     "/src/components/custom-action/save-to-notebase-dialog-host.tsx",
     "/src/components/custom-action/use-save-to-notebase.ts",
@@ -209,7 +243,7 @@ const PURE_GATEWAY_ALLOWED_IMPORTER_PATTERNS: Record<
     "/src/components/user-account-menu/",
     "/src/utils/subtitles/ai/",
     "/src/entrypoints/options/pages/custom-actions/action-config-form/notebase-connection-field.tsx",
-    "/src/entrypoints/options/pages/video-subtitles/ai-quota/",
+    "/src/entrypoints/options/pages/usage/ai-subtitles-usage/index.tsx",
     "/src/components/custom-action/save-to-notebase-button.tsx",
     "/src/components/custom-action/save-to-notebase-dialog-host.tsx",
     "/src/components/custom-action/use-save-to-notebase.ts",
@@ -217,21 +251,23 @@ const PURE_GATEWAY_ALLOWED_IMPORTER_PATTERNS: Record<
   "/src/utils/orpc/background-client.ts": ["/src/entrypoints/background/background-stream.ts"],
   "/src/utils/config/migration-scripts/v097-to-v098.ts": ["/src/utils/config/migration.ts"],
   "/src/utils/subtitles/ai/access-guard.ts": [
+    "/src/entrypoints/subtitles.content/adapter/subtitles-start-requests.ts",
     "/src/entrypoints/subtitles.content/ui/subtitles-settings-panel/components/request-ai-subtitles-item.tsx",
   ],
   "/src/utils/subtitles/ai/request-ai-subtitles.ts": ["/src/utils/subtitles/fetchers/ai/"],
   "/src/entrypoints/options/pages/custom-actions/action-config-form/notebase-connection-field.tsx":
     ["/src/entrypoints/options/pages/custom-actions/action-config-form/action-editor.tsx"],
   "/src/utils/error-action.ts": [
+    "/src/utils/content/language.ts",
     "/src/utils/providers/provider-ref.ts",
     "/src/entrypoints/translation-hub/components/translation-card.tsx",
     "/src/entrypoints/background/background-stream.ts",
     "/src/utils/subtitles/ai/access-guard.ts",
     "/src/utils/subtitles/ai/request-ai-subtitles.ts",
-    "/src/entrypoints/options/pages/video-subtitles/ai-quota/index.tsx",
+    "/src/entrypoints/options/pages/usage/ai-subtitles-usage/index.tsx",
   ],
   "/src/utils/subtitles/ai/entitlement.ts": [
-    "/src/entrypoints/options/pages/video-subtitles/ai-quota/",
+    "/src/entrypoints/options/pages/usage/ai-subtitles-usage/index.tsx",
   ],
 }
 

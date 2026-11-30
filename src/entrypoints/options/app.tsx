@@ -1,10 +1,17 @@
-import type { ComponentType } from "react"
+import type { ComponentType, ReactNode } from "react"
+import type { RoutePath } from "./app-sidebar/nav-items"
+import type { FeatureTag } from "@/utils/features"
+import { useAtomValue } from "jotai"
 import { lazy, Suspense } from "react"
 import { Navigate, Route, Routes } from "react-router"
-import { ROUTE_DEFS } from "./app-sidebar/nav-items"
+import { configAtom } from "@/utils/atoms/config"
+import { switchedOffFeature } from "@/utils/features"
+import { getRouteFeature, ROUTE_DEFS } from "./app-sidebar/nav-items"
+import { buildSimpleModeRowLink } from "./pages/advanced/simple-mode/links"
 
-type RoutePath = (typeof ROUTE_DEFS)[number]["path"]
-
+const UsagePage = __PURE_BUILD__
+  ? () => <Navigate to="/preference" replace />
+  : lazy(() => import("./pages/usage").then((module) => ({ default: module.UsagePage })))
 const PreferencePage = lazy(() =>
   import("./pages/preference").then((module) => ({ default: module.PreferencePage })),
 )
@@ -38,6 +45,11 @@ const InputTranslationPage = lazy(() =>
 const TextToSpeechPage = lazy(() =>
   import("./pages/text-to-speech").then((module) => ({ default: module.TextToSpeechPage })),
 )
+const DifficultWordsPage = __PURE_BUILD__
+  ? () => <Navigate to="/preference" replace />
+  : lazy(() =>
+      import("./pages/difficult-words").then((module) => ({ default: module.DifficultWordsPage })),
+    )
 const GlossaryPage = lazy(() =>
   import("./pages/advanced/glossary").then((module) => ({ default: module.GlossaryPage })),
 )
@@ -46,8 +58,14 @@ const GlossaryEditorPage = lazy(() =>
     default: module.GlossaryEditorPage,
   })),
 )
+const SimpleModePage = lazy(() =>
+  import("./pages/advanced/simple-mode").then((module) => ({ default: module.SimpleModePage })),
+)
 
-/** Advanced has no page of its own; its group's only entry is the glossary. */
+/**
+ * Advanced has no page of its own: old links to it land on its first entry, the glossary, or with
+ * the glossary switched off, on its switch in simple mode.
+ */
 function AdvancedRedirect() {
   return <Navigate to="/advanced/glossary" replace />
 }
@@ -126,7 +144,8 @@ const SubtitlesQueuePage = lazy(() =>
 )
 
 const ROUTE_COMPONENTS: Record<RoutePath, ComponentType> = {
-  "/": ApiProvidersPage,
+  "/": PreferencePage,
+  "/usage": UsagePage,
   "/preference": PreferencePage,
   "/shortcuts": ShortcutsPage,
   "/api-providers": ApiProvidersPage,
@@ -138,10 +157,12 @@ const ROUTE_COMPONENTS: Record<RoutePath, ComponentType> = {
   "/context-menu": ContextMenuPage,
   "/input-translation": InputTranslationPage,
   "/tts": TextToSpeechPage,
+  "/difficult-words": DifficultWordsPage,
   "/advanced": AdvancedRedirect,
   "/help-and-community": HelpAndCommunityPage,
   "/advanced/glossary": GlossaryPage,
   "/advanced/glossary/:glossaryId": GlossaryEditorPage,
+  "/advanced/simple-mode": SimpleModePage,
   "/preference/config-backup": ConfigBackupPage,
   "/preference/extension-activation": ExtensionActivationPage,
   "/page-translation/custom-css": CustomCssPage,
@@ -167,13 +188,41 @@ function RouteLoadingFallback() {
   )
 }
 
+/**
+ * A page of a feature simple mode turned off is not there, the same as its sidebar entry: a link
+ * or the address bar that still leads to it lands on the switch that brings it back.
+ */
+function FeatureRoute({ feature, children }: { feature: FeatureTag; children: ReactNode }) {
+  const config = useAtomValue(configAtom)
+  const off = switchedOffFeature(config, feature)
+  if (off !== undefined) {
+    return <Navigate to={buildSimpleModeRowLink(off)} replace />
+  }
+  return children
+}
+
 export default function App() {
   return (
     <Suspense fallback={<RouteLoadingFallback />}>
       <Routes>
         {ROUTE_DEFS.map(({ path }) => {
           const Component = ROUTE_COMPONENTS[path]
-          return <Route key={path} path={path} element={<Component />} />
+          const feature = getRouteFeature(path)
+          return (
+            <Route
+              key={path}
+              path={path}
+              element={
+                feature === undefined ? (
+                  <Component />
+                ) : (
+                  <FeatureRoute feature={feature}>
+                    <Component />
+                  </FeatureRoute>
+                )
+              }
+            />
+          )
         })}
       </Routes>
     </Suspense>
