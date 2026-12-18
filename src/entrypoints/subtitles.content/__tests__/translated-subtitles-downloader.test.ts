@@ -1,8 +1,9 @@
+import type { PlatformConfig } from "../platforms"
 import type { Config } from "@/types/config/config"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import {
   subtitlesStore,
   TranslatedDownloadPhase,
@@ -56,6 +57,7 @@ function createDownloader(
   fragments: SubtitlesFragment[],
   preSegmented = true,
   trackLanguage = "en",
+  platformConfig: Partial<PlatformConfig> = {},
 ) {
   const fetcher = {
     fetch: vi.fn<(...args: any[]) => any>().mockResolvedValue(fragments),
@@ -76,6 +78,7 @@ function createDownloader(
       },
       events: {},
       getVideoId: () => "video-id",
+      ...platformConfig,
     }),
     fetcher,
   }
@@ -530,6 +533,16 @@ describe("translatedSubtitlesDownloader", () => {
     )
   })
 
+  it("names the file by the platform's download id when it has one", async () => {
+    await createDownloader(lines(1), true, "en", {
+      getDownloadVideoId: () => "course/item",
+    }).downloader.download()
+
+    expect(mocks.downloadSubtitlesAsSrt).toHaveBeenCalledWith(
+      expect.objectContaining({ videoId: "course/item" }),
+    )
+  })
+
   it("continues without a summary when summary generation fails", async () => {
     mocks.fetchSubtitlesSummary.mockRejectedValue(new Error("Summary failed"))
     await createDownloader(lines(1)).downloader.download()
@@ -541,6 +554,27 @@ describe("translatedSubtitlesDownloader", () => {
     )
     expect(mocks.downloadSubtitlesAsSrt).toHaveBeenCalled()
   })
+
+  it.each([
+    ["ko", ["여러분", "오늘", "평택"], "여러분 오늘 평택"],
+    ["ja", ["今日は", "晴れです。"], "今日は晴れです。"],
+  ])(
+    "joins the %s transcript for the summary the way the language is written",
+    async (language, texts, expected) => {
+      const fragments = texts.map((text, index) => ({
+        text,
+        start: index * 500,
+        end: (index + 1) * 500,
+      }))
+      await createDownloader(fragments, true, language).downloader.download()
+
+      expect(mocks.fetchSubtitlesSummary).toHaveBeenCalledWith(
+        expect.objectContaining({ subtitlesTextContent: expected }),
+        expect.any(Object),
+        expect.any(Object),
+      )
+    },
+  )
 
   it("clears completion state when disposed", async () => {
     vi.useFakeTimers()

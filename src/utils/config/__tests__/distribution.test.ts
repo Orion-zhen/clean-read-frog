@@ -1,3 +1,4 @@
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { beforeEach, describe, expect, it } from "vitest"
 import { browser } from "wxt/browser"
 import { storage } from "#imports"
@@ -5,7 +6,6 @@ import { initializeConfig } from "@/utils/config/init"
 import { migrateConfig } from "@/utils/config/migration"
 import { getLocalConfig } from "@/utils/config/storage"
 import { CONFIG_SCHEMA_VERSION, CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { getBuiltInActions } from "@/utils/custom-actions"
 import { IS_PURE_BUILD } from "@/utils/distribution"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/providers/provider-registry"
@@ -52,12 +52,18 @@ describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
   it("keeps saved preferences while replacing official-only services on startup", async () => {
     const saved = structuredClone(DEFAULT_CONFIG)
     saved.language.targetCode = "ja"
-    saved.betaExperience.enabled = true
+    saved.betaExperience.toolkit = true
+    saved.betaExperience.cloudSync = true
+    saved.siteIntros.enabled = true
+    saved.tts.useReadFrogVoice = true
+    saved.translationHub.noteSuggestion = true
+    saved.fileTranslation.enabled = true
+    saved.chat.providerId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
     saved.providersConfig.push(
       structuredClone(DEFAULT_PROVIDER_CONFIG.jalapenocloud),
       structuredClone(DEFAULT_PROVIDER_CONFIG.ifapi),
     )
-    saved.builtInAi.models["gpt-6-luna"] = { reasoning: "high" }
+    saved.builtInAi.models["gpt-6-luna"] = { reasoning: { chat: "high" } }
     saved.translationHub.selectedProviderIds = [
       DEFAULT_BUILT_IN_AI_PROVIDER_ID,
       DEFAULT_PROVIDER_CONFIG.ifapi.id,
@@ -100,6 +106,12 @@ describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
     expect(config.language.targetCode).toBe("ja")
     expect(config.pageTranslation.enabled).toBe(false)
     expect(config.builtInAi.models).toEqual({})
+    expect(config.betaExperience).toMatchObject({ toolkit: true, cloudSync: false })
+    expect(config.siteIntros.enabled).toBe(false)
+    expect(config.tts.useReadFrogVoice).toBe(false)
+    expect(config.translationHub.noteSuggestion).toBe(false)
+    expect(config.fileTranslation.enabled).toBe(false)
+    expect(enabledProviderIds).toContain(config.chat.providerId)
     expect(config.translationHub.selectedProviderIds).toEqual([
       DEFAULT_PROVIDER_CONFIG["microsoft-translate"].id,
     ])

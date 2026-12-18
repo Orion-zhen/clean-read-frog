@@ -182,6 +182,11 @@ export function useUserAccountMenu() {
  * a different sign-in would keep showing the previous account's plan until the
  * entry went stale. Suffixing leaves `orpc.billing.key()` invalidation
  * prefix-matching intact.
+ *
+ * Read again whenever the page comes back into view, fresh or not: someone who
+ * pays on the website returns to a page that is still open, and it would keep
+ * showing Free, its upgrade badges and the features they lock, for up to the
+ * five minutes of `staleTime`.
  */
 function useAccountPlanQuery(userId: string | undefined) {
   return useQuery(
@@ -190,6 +195,7 @@ function useAccountPlanQuery(userId: string | undefined) {
       enabled: userId !== undefined,
       retry: false,
       staleTime: 5 * 60_000,
+      refetchOnWindowFocus: "always",
       meta: { suppressToast: true },
     }),
   )
@@ -200,7 +206,8 @@ function useAccountPlanQuery(userId: string | undefined) {
  * session or billing is still loading, `null` once it is settled that there is
  * no plan to go on — a guest, or a failed lookup.
  */
-export function useResolvedAccountPlan(): Plan | null | undefined {
+export const useResolvedAccountPlan = __PURE_BUILD__ ? () => null : useOfficialAccountPlan
+function useOfficialAccountPlan(): Plan | null | undefined {
   const { data, isPending } = authClient.useSession()
   const userId = data?.user?.id
   const planQuery = useAccountPlanQuery(userId)
@@ -215,9 +222,8 @@ export function useResolvedAccountPlan(): Plan | null | undefined {
  * The account's name with its plan beside it. `min-w-0` is what makes the
  * truncation actually happen: a flex item defaults to `min-width: auto`, which
  * refuses to shrink below its content, so without it a long name pushes the
- * badge (and in the popup, the icon row) out of the container instead of
- * ellipsing. The badge itself never shrinks — a squashed "Ultra" is worse than
- * a shorter name.
+ * badge out of the container instead of ellipsing. The badge itself never
+ * shrinks — a squashed "Ultra" is worse than a shorter name.
  */
 export function AccountNameWithPlan({
   account,

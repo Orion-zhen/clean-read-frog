@@ -1,9 +1,12 @@
+import type { ProviderConfig } from "@read-frog/providers"
 import type { Config } from "@/types/config/config"
-import type { ProviderConfig } from "@/types/config/provider"
 import type { SelectionToolbarBuiltInActionState } from "@/types/config/selection-toolbar"
-import { isLLMProviderConfig, isTranslateProviderConfig } from "@/types/config/provider"
+import {
+  isLLMProviderConfig,
+  isTranslateProviderConfig,
+  DEFAULT_PROVIDER_CONFIG,
+} from "@read-frog/providers"
 import { FEATURE_KEYS, FEATURE_PROVIDER_DEFS } from "@/utils/constants/feature-providers"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { isProviderTypeAvailableInDistribution } from "@/utils/distribution"
 
 type ProviderPredicate = (provider: ProviderConfig) => boolean
@@ -152,12 +155,17 @@ export function normalizeConfigForDistribution(config: Config): Config {
   const normalizedConfig: Config = {
     ...config,
     builtInAi: { models: {} },
+    betaExperience: { ...config.betaExperience, cloudSync: false },
+    tts: { ...config.tts, useReadFrogVoice: false },
+    siteIntros: { enabled: false },
+    fileTranslation: { enabled: false },
     difficultWords: { ...config.difficultWords, enabled: false },
     providersConfig,
     languageDetection,
     translationHub: {
       ...config.translationHub,
       selectedProviderIds: localHubIds,
+      noteSuggestion: false,
     },
     selectionToolbar: {
       ...config.selectionToolbar,

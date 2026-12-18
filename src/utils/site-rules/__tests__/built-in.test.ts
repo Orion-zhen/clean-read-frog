@@ -324,6 +324,18 @@ describe("built-in site rules", () => {
     )
   })
 
+  // The headline sits on one nowrap line in a dark pill with a fixed 20px
+  // height, so without both rules the translation is clipped out of sight.
+  it("lets translated X link-card headlines wrap inside their pill", () => {
+    const x = resolveSiteRule("https://x.com/nytimes", BUILT_IN_SITE_RULES, [], [])
+    expect(x.injectedCss).toContain(
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div[dir=ltr]:has(.read-frog-translated-content-wrapper) {white-space: normal!important;}",
+    )
+    expect(x.injectedCss).toContain(
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div:has(> div[dir=ltr] .read-frog-translated-content-wrapper) {height: auto!important;}",
+    )
+  })
+
   it("lets JavDB titles and their inline translations wrap instead of clipping", () => {
     const resolved = resolveSiteRule("https://javdb.com/", BUILT_IN_SITE_RULES, [], [])
     expect(resolved.injectedCss).toContain("white-space: normal !important")
@@ -600,6 +612,14 @@ describe("built-in site rules", () => {
     document.body.innerHTML = ""
   })
 
+  it("applies the Xiaohongshu rule on rednote.com, where overseas visitors land (issue #2662)", () => {
+    for (const url of ["https://www.xiaohongshu.com/explore", "https://www.rednote.com/explore"]) {
+      const resolved = resolveSiteRule(url, BUILT_IN_SITE_RULES, [], [])
+
+      expect(resolved.matchedRuleIds).toContain("xiaohongshu.com")
+    }
+  })
+
   it("does not restrict Steam app pages to an obsolete iframe include (issue #1923)", () => {
     const resolved = resolveSiteRule(
       "https://store.steampowered.com/app/2453660/Hoop_Land/",
@@ -843,6 +863,79 @@ describe("built-in site rules", () => {
       BUILT_IN_SITE_RULES,
       [],
       ["gamefaqs-guides"],
+    )
+    expect(disabled.dontWalkTags).toBeNull()
+  })
+
+  // Stock Bugzilla renders every comment as <pre class="bz_comment_text">, so
+  // the PRE block left a bug page's comments untranslated on instances using
+  // that markup (#2686). bugzilla.mozilla.org and bugs.webkit.org render
+  // comments as <div> and already translated. The rule matches show_bug.cgi on
+  // any host; bugs.gentoo.org is listed too because its page script rewrites
+  // every bug page's address to /<id>.
+  it("un-blocks only the comment <pre> on Bugzilla bug pages, on any host", () => {
+    for (const url of [
+      "https://bugs.gentoo.org/988058",
+      "https://bugs.gentoo.org/988058#c1",
+      "https://bugs.gentoo.org/show_bug.cgi?id=988058",
+      "https://bugzilla.kernel.org/show_bug.cgi?id=213143",
+      "https://bugzilla.redhat.com/show_bug.cgi?id=2000000",
+      "https://bugs.kde.org/show_bug.cgi?id=500000",
+      "https://bugzilla.gnome.org/show_bug.cgi?id=700000",
+      "https://gcc.gnu.org/bugzilla/show_bug.cgi?id=100000",
+      "https://sourceware.org/bugzilla/show_bug.cgi?id=30000",
+      "https://bugzilla.mozilla.org/show_bug.cgi?id=1500000",
+      "http://bugzilla.example.internal/tracker/bugs/show_bug.cgi?id=7",
+    ]) {
+      const resolved = resolveSiteRule(url, BUILT_IN_SITE_RULES, [], [])
+
+      expect(resolved.matchedRuleIds).toContain("bugzilla-comments")
+      expect(resolved.dontWalkTags).not.toBeNull()
+      expect(resolved.dontWalkTags!.has("PRE")).toBe(false)
+      expect(resolved.dontWalkTags!.has("SCRIPT")).toBe(true)
+    }
+
+    for (const url of [
+      "https://bugzilla.kernel.org/",
+      "https://bugzilla.kernel.org/buglist.cgi?product=Drivers",
+      "https://bugzilla.redhat.com/attachment.cgi?id=1234",
+      "https://gcc.gnu.org/bugzilla/",
+      "https://example.com/blog/show_bug.cgi.html",
+    ]) {
+      expect(resolveSiteRule(url, BUILT_IN_SITE_RULES, [], []).matchedRuleIds).not.toContain(
+        "bugzilla-comments",
+      )
+    }
+
+    const { excludeSelector } = resolveSiteRule(
+      "https://bugzilla.mozilla.org/show_bug.cgi?id=1500000",
+      BUILT_IN_SITE_RULES,
+      [],
+      [],
+    )
+    expect(excludeSelector).not.toBeNull()
+
+    document.body.innerHTML = `
+      <pre class="bz_comment_text" id="comment">The system fails to boot.</pre>
+      <pre class="bz_comment_text collapsed" id="collapsed">Marked as obsolete.</pre>
+      <pre id="user-story">As a user, I want…</pre>
+      <pre id="commit-urls">https://commits.webkit.org/1@main</pre>
+      <div class="comment-text markdown-body"><pre id="fenced"><code>const x = 1</code></pre></div>
+    `
+    const matches = (id: string) => document.getElementById(id)!.matches(excludeSelector!)
+
+    expect(matches("comment")).toBe(false)
+    expect(matches("collapsed")).toBe(false)
+    expect(matches("user-story")).toBe(true)
+    expect(matches("commit-urls")).toBe(true)
+    expect(matches("fenced")).toBe(true)
+    document.body.innerHTML = ""
+
+    const disabled = resolveSiteRule(
+      "https://bugzilla.kernel.org/show_bug.cgi?id=213143",
+      BUILT_IN_SITE_RULES,
+      [],
+      ["bugzilla-comments"],
     )
     expect(disabled.dontWalkTags).toBeNull()
   })

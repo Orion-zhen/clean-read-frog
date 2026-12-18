@@ -1,6 +1,6 @@
 import type { WebDavSettings } from "@/utils/webdav/settings"
 import type { WebDavSyncResult } from "@/utils/webdav/sync"
-import { Icon } from "@iconify/react"
+import { IconRefresh } from "@tabler/icons-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { storage } from "#imports"
@@ -162,7 +162,7 @@ export function WebDavSyncConfigItem() {
               disabled={busy || !settings}
               onClick={() => void startSync()}
             >
-              <Icon icon="mdi:cloud-sync-outline" />
+              <IconRefresh />
               {syncing
                 ? i18n.t("options.preference.config.googleDrive.syncing")
                 : i18n.t("options.preference.config.webdav.sync")}

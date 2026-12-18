@@ -1,5 +1,5 @@
+import type { APIProviderConfig } from "@read-frog/providers"
 import type { Config } from "@/types/config/config"
-import type { APIProviderConfig } from "@/types/config/provider"
 import { describe, expect, it, vi } from "vitest"
 import { initI18n } from "@/utils/i18n"
 import { addProvider, duplicateProvider } from "../utils"
@@ -70,9 +70,9 @@ describe("api provider utils", () => {
       providerOptions: { extraBody: { enable_thinking: false } },
       headers: { "x-test": "enabled" },
       model: {
-        model: "qwen3-max",
+        model: "qwen3.8-max",
         isCustomModel: true,
-        customModel: "qwen3-max",
+        customModel: "qwen3.8-max",
       },
     }
     const existingCopy: AlibabaProviderConfig = {

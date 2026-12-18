@@ -7,6 +7,7 @@ import {
 import {
   NoSubtitlesError,
   OverlaySubtitlesError,
+  SubtitlesError,
   ToastSubtitlesError,
   VideoNotFoundError,
 } from "@/utils/subtitles/errors"
@@ -414,6 +415,48 @@ describe("universalVideoAdapter", () => {
     expect(subtitlesScheduler.setState).toHaveBeenCalledWith("loading")
     expect(startTranslationSpy).toHaveBeenCalledTimes(1)
   })
+
+  it.each<{ reason: string; error: SubtitlesError }>([
+    {
+      reason: "a refusal",
+      error: new ToastSubtitlesError("subtitles.errors.aiSubscriptionRequired"),
+    },
+    {
+      reason: "a failure",
+      error: new OverlaySubtitlesError("subtitles.errors.aiServiceUnavailable"),
+    },
+  ])(
+    "returns to the site's subtitles when an AI track fails to reload with $reason, and tells why once",
+    async ({ error }) => {
+      const { adapter, subtitlesFetcher } = createAdapter([])
+      ;(adapter as any).subtitlesSwitch.source = SUBTITLES_SOURCE.AI
+      subtitlesFetcher.fetch.mockRejectedValue(error)
+      let active = true
+      const scheduler = Object.assign(attachScheduler(adapter, true), {
+        hide: vi.fn<() => void>(() => {
+          active = false
+        }),
+      })
+      scheduler.isActive.mockImplementation(() => active)
+      const showNativeSubtitles = vi
+        .spyOn((adapter as any).nativeCaptions, "showNativeSubtitles")
+        .mockImplementation(() => {})
+
+      // Bilibili checks the track every second.
+      await adapter.handleSourceTrackChanged()
+      await adapter.handleSourceTrackChanged()
+
+      expect(subtitlesFetcher.fetch).toHaveBeenCalledOnce()
+      expect(scheduler.hide).toHaveBeenCalled()
+      expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledOnce()
+      expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledWith(error.message, undefined)
+      expect(scheduler.setState).toHaveBeenLastCalledWith("idle")
+      expect(scheduler.setState).not.toHaveBeenCalledWith("error", expect.anything())
+      expect((adapter as any).subtitlesSwitch.source).toBe(SUBTITLES_SOURCE.NATIVE)
+      expect(subtitlesStore.get(subtitlesSourceAtom)).toBe(SUBTITLES_SOURCE.NATIVE)
+      expect(showNativeSubtitles).toHaveBeenCalled()
+    },
+  )
 
   it("ignores source track changes when translation is disabled", async () => {
     const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
@@ -975,6 +1018,31 @@ describe("universalVideoAdapter", () => {
     )
   })
 
+  // A toast is page-wide, so a start that a newer one, a navigation or a leave took over says nothing.
+  it.each([
+    new ToastSubtitlesError("subtitles.errors.aiSubscriptionRequired"),
+    new OverlaySubtitlesError("subtitles.errors.aiRequestFailed"),
+  ])("says nothing when a superseded AI start fails with %s", async (error) => {
+    const { adapter, subtitlesFetcher } = createAdapter([])
+    ;(adapter as any).subtitlesSwitch.source = SUBTITLES_SOURCE.AI
+    let failFetch: (reason: Error) => void = () => {}
+    subtitlesFetcher.fetch.mockReturnValue(
+      new Promise((_, reject) => {
+        failFetch = reject
+      }),
+    )
+    const scheduler = attachScheduler(adapter, true)
+
+    const start = (adapter as any).starter.startTranslation()
+    ;(adapter as any).lifecycle.switchGeneration.next()
+    failFetch(error)
+
+    await expect(start).resolves.toBe(false)
+    expect(mocks.showAiSubtitlesWallToast).not.toHaveBeenCalled()
+    expect(scheduler.setState).not.toHaveBeenCalledWith("idle")
+    expect(scheduler.setState).not.toHaveBeenCalledWith("error", expect.anything())
+  })
+
   // Only the AI request has a control on screen to point at. Anything else has
   // nothing on the player that would explain a toast pinned to that button.
   it("leaves a non-AI toast error docked in the page corner", async () => {
@@ -1053,6 +1121,72 @@ describe("universalVideoAdapter", () => {
 
     expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledWith("replays work once the stream ends")
     expect(switchSubtitlesFetcher).not.toHaveBeenCalled()
+  })
+
+  // The server fetches audio without signing in, so a private video's job could only fail,
+  // and only after minutes of waiting.
+  it("refuses a private video with its own toast before switching fetchers", async () => {
+    const { adapter, subtitlesFetcher } = createAdapter([])
+    ;(adapter as any).config.isLiveContent = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValue(false)
+    ;(adapter as any).config.isPrivateVideo = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValue(true)
+    const switchSubtitlesFetcher = vi
+      .spyOn((adapter as any).subtitlesSwitch, "switchSubtitlesFetcher")
+      .mockResolvedValue(undefined)
+
+    await adapter.requestAiSubtitles()
+
+    expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledTimes(1)
+    expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledWith(
+      "subtitles.errors.aiPrivateVideoUnsupported",
+    )
+    expect(switchSubtitlesFetcher).not.toHaveBeenCalled()
+    expect(subtitlesFetcher.cleanup).not.toHaveBeenCalled()
+  })
+
+  // Making a private live stream unlisted would not help, so the live message is the one to show.
+  it("says a private live stream is live, not private", async () => {
+    const { adapter } = createAdapter([])
+    ;(adapter as any).config.isLiveContent = vi.fn<() => Promise<boolean>>().mockResolvedValue(true)
+    ;(adapter as any).config.isPrivateVideo = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValue(true)
+    const switchSubtitlesFetcher = vi
+      .spyOn((adapter as any).subtitlesSwitch, "switchSubtitlesFetcher")
+      .mockResolvedValue(undefined)
+
+    await adapter.requestAiSubtitles()
+
+    expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledTimes(1)
+    expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledWith(
+      "subtitles.errors.aiLiveReplayUnsupported",
+    )
+    expect(switchSubtitlesFetcher).not.toHaveBeenCalled()
+  })
+
+  it("asks whether the video is live and whether it is private at the same time", async () => {
+    const { adapter } = createAdapter([])
+    let answerLive: (live: boolean) => void = () => {}
+    ;(adapter as any).config.isLiveContent = () =>
+      new Promise<boolean>((resolve) => {
+        answerLive = resolve
+      })
+    const isPrivateVideo = vi.fn<() => Promise<boolean>>().mockResolvedValue(false)
+    ;(adapter as any).config.isPrivateVideo = isPrivateVideo
+    const switchSubtitlesFetcher = vi
+      .spyOn((adapter as any).subtitlesSwitch, "switchSubtitlesFetcher")
+      .mockResolvedValue(undefined)
+
+    const request = adapter.requestAiSubtitles()
+    await vi.waitFor(() => expect(isPrivateVideo).toHaveBeenCalledTimes(1))
+    answerLive(false)
+    await request
+
+    expect(switchSubtitlesFetcher).toHaveBeenCalledWith(SUBTITLES_SOURCE.AI)
+    expect(mocks.showAiSubtitlesWallToast).not.toHaveBeenCalled()
   })
 
   it("switches to the AI fetcher when the video is not live content", async () => {

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
-import { getActionShortcutId, getShortcutBindings } from "../shortcut-bindings"
+import { findShortcutOwner, getActionShortcutId, getShortcutBindings } from "../shortcut-bindings"
 import { ShortcutConfigItem } from "../shortcut-config-item"
 
 const toastAdd = vi.hoisted(() => vi.fn<(toast: unknown) => void>())
@@ -92,8 +92,12 @@ describe("shortcut bindings", () => {
       getActionShortcutId("default-sentence-analysis"),
       getActionShortcutId("default-improve-writing"),
       getActionShortcutId("custom-1"),
+      "side-panel-shortcut",
+      "side-panel-translate-shortcut",
     ])
-    expect(bindings.at(-1)?.shortcut).toBe("")
+    expect(
+      bindings.find((binding) => binding.id === getActionShortcutId("custom-1"))?.shortcut,
+    ).toBe("")
   })
 
   it("lists the hover translation shortcut only while hover translation uses it", () => {
@@ -110,6 +114,36 @@ describe("shortcut bindings", () => {
       title: "options.shortcuts.nodeTranslation.title",
       shortcut: "Alt+Shift+K",
     })
+  })
+
+  it("lists the input translation shortcut only while input translation uses it", () => {
+    const config = structuredClone(DEFAULT_CONFIG)
+    config.inputTranslation.shortcut = "Alt+Shift+K"
+    const inputBinding = (bindings: ReturnType<typeof getShortcutBindings>) =>
+      bindings.find((binding) => binding.id === "input-translation-shortcut")
+
+    expect(inputBinding(getShortcutBindings(config, { difficultWords: true }))).toBeUndefined()
+
+    config.inputTranslation.hotkey = "custom"
+    expect(inputBinding(getShortcutBindings(config, { difficultWords: true }))).toEqual({
+      id: "input-translation-shortcut",
+      title: "options.shortcuts.inputTranslation.title",
+      shortcut: "Alt+Shift+K",
+    })
+  })
+
+  it("starts the custom shortcuts and the side panel's on keys no other default has", () => {
+    const config = structuredClone(DEFAULT_CONFIG)
+    config.pageTranslation.node.hotkey = "custom"
+    config.inputTranslation.hotkey = "custom"
+    const bindings = getShortcutBindings(config, { difficultWords: true })
+    expect(bindings.map((binding) => binding.id)).toEqual(
+      expect.arrayContaining(["side-panel-shortcut", "side-panel-translate-shortcut"]),
+    )
+
+    for (const binding of bindings) {
+      expect(findShortcutOwner(bindings, binding.id, binding.shortcut)).toBeUndefined()
+    }
   })
 
   it("lists the difficult words shortcut only for an account that can use it", () => {
@@ -178,6 +212,21 @@ describe("ShortcutConfigItem", () => {
       expect(onChange).toHaveBeenCalledWith("Alt+Shift+V")
     })
     expect(toastAdd).not.toHaveBeenCalled()
+  })
+
+  it("turns down a key the side panel has", async () => {
+    const onChange = await renderItem(structuredClone(DEFAULT_CONFIG), "Alt+Shift+R")
+
+    record({ key: "s", altKey: true, shiftKey: true, code: "KeyS" })
+
+    await waitFor(() => {
+      expect(toastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: expect.stringMatching(/\|options\.shortcuts\.sidePanel\.panel\.title$/),
+        }),
+      )
+    })
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it("flags a clash saved before the check existed", async () => {

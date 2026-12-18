@@ -5,7 +5,8 @@
 它会移除：
 
 - Read Frog 登录、账号、套餐、订阅、用量和托管 AI 相关界面。
-- 基于账号的 AI 字幕转录、Notebase 集成和生词标记。
+- 基于账号的 AI 字幕转录、Notebase 集成、生词标记和侧边栏复习。
+- 官方账户自动同步、付费语音、赠送会员和站点推广提示。
 - 内置的托管 AI 服务商。
 - 赞助/推广服务商（目前包括 Jalapeno Cloud、IF API、Atlas Cloud 和 Tensdaq），以及它们的默认配置、添加服务商选项、持久化配置和深层链接。
 - 身份验证 Cookie 权限以及自动打开的 Read Frog 网站新手引导。
@@ -16,6 +17,8 @@
 - PostHog 统计上报。
 
 本地翻译服务商、由用户提供 API Key 的服务商、自定义 AI 操作、常规字幕翻译、WebDAV 和 Google Drive 配置同步以及扩展的其他功能仍然可用。
+
+侧边栏保留翻译和 AI 对话。对话使用你配置的模型服务商，可以读取当前网页、视频字幕和指定网址，不提供官方联网搜索或笔记库工具。发送消息前，请确认你愿意把相关内容交给所选服务商。
 
 ## 常规构建
 
@@ -172,6 +175,14 @@ pnpm build:pure:firefox
 git add .
 git commit -m "fix(sync): merge upstream while preserving pure builds and WebDAV"
 git push -u origin sync/upstream-update
+```
+
+合并后可以检查 GitHub 上的 `main` 是否包含上游最新提交。第二列为 `0` 表示没有落后。上游后续提交仍会产生新的差距。
+
+```bash
+git fetch --no-tags origin main
+git fetch --no-tags upstream main
+git rev-list --left-right --count origin/main...upstream/main
 ```
 
 自动同步工作流发生合并失败时，会在运行摘要中报告版本和冲突文件并停止，不会推送未解决的同步分支或修改 `main`。人工解决并合并后，可以重新运行 Sync Upstream 或手动触发 Pure Release。

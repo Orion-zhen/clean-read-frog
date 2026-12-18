@@ -1,13 +1,16 @@
 import type { Config } from "@/types/config/config"
+import type { SidePanelShortcutId } from "@/utils/constants/side-panel-shortcuts"
 import { getDifficultWordsShortcut } from "@/utils/constants/difficult-words"
 import {
   getAnnotationModeShortcut,
   getAnnotationShortcut,
   getSpeakShortcut,
 } from "@/utils/constants/selection"
+import { getSidePanelShortcuts } from "@/utils/constants/side-panel-shortcuts"
 import { getSelectionToolbarActions } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
 import { isSameShortcut } from "@/utils/shortcut"
+import { hasSidePanel } from "@/utils/side-panel"
 
 /** One recorded key combination on the Shortcuts page, by the id of its row. */
 export interface ShortcutBinding {
@@ -20,18 +23,28 @@ export function getActionShortcutId(actionId: string) {
   return `action-shortcut-${actionId}`
 }
 
+export const SIDE_PANEL_SHORTCUT_IDS: Record<SidePanelShortcutId, string> = {
+  panel: "side-panel-shortcut",
+  translate: "side-panel-translate-shortcut",
+}
+
 /**
  * Every key combination Read Frog listens for on a page. They all hear the same keystrokes, so
- * two of them on one key would both run. Hover translation is in only while it uses a custom
- * shortcut: its other hotkeys are a single key or a long press, not a combination. Difficult
- * words is in only for an account that can use it: the page listens for its key only then.
+ * two of them on one key would both run. Hover translation and input translation are in only
+ * while they use a custom shortcut: their other hotkeys are a single key, a long press or three
+ * spaces, not a combination. Difficult
+ * words is in whenever its row shows (`isDifficultWordsShownFor`): a signed-out reader can set
+ * its key, and the page listens for it once they sign in. The side panel's keys are in wherever
+ * their rows show (`hasSidePanel`).
  */
 export function getShortcutBindings(
   config: Config,
   { difficultWords }: { difficultWords: boolean },
 ): ShortcutBinding[] {
   const { features } = config.selectionToolbar
+  const sidePanel = getSidePanelShortcuts(config.sidePanel)
   const { node } = config.pageTranslation
+  const { inputTranslation } = config
   return [
     {
       id: "page-translation-shortcut",
@@ -86,6 +99,15 @@ export function getShortcutBindings(
           },
         ]
       : []),
+    ...(inputTranslation.hotkey === "custom"
+      ? [
+          {
+            id: "input-translation-shortcut",
+            title: i18n.t("options.shortcuts.inputTranslation.title"),
+            shortcut: inputTranslation.shortcut,
+          },
+        ]
+      : []),
     {
       id: "translation-hub-shortcut",
       title: i18n.t("options.shortcuts.translationHub.title"),
@@ -96,6 +118,20 @@ export function getShortcutBindings(
       title: action.name,
       shortcut: action.shortcut ?? "",
     })),
+    ...(hasSidePanel()
+      ? [
+          {
+            id: SIDE_PANEL_SHORTCUT_IDS.panel,
+            title: i18n.t("options.shortcuts.sidePanel.panel.title"),
+            shortcut: sidePanel.panel,
+          },
+          {
+            id: SIDE_PANEL_SHORTCUT_IDS.translate,
+            title: i18n.t("options.shortcuts.sidePanel.translate.title"),
+            shortcut: sidePanel.translate,
+          },
+        ]
+      : []),
   ]
 }
 

@@ -14,6 +14,8 @@ export const ROUTE_DEFS = [
   { path: "/" },
   { path: "/usage" },
   { path: "/preference" },
+  // Shortcuts moved into Preference; this path only exists so links made before that change still
+  // land on it.
   { path: "/shortcuts" },
   { path: "/api-providers" },
   { path: "/custom-actions" },
@@ -23,20 +25,33 @@ export const ROUTE_DEFS = [
   { path: "/selection-toolbar", feature: "selectionToolbar" },
   { path: "/context-menu", feature: "contextMenu" },
   { path: "/input-translation", feature: "inputTranslation" },
+  { path: "/file-translation", feature: "fileTranslation" },
+  // PDFs and Ebooks were pages of their own before they shared File Translation; these paths only
+  // exist so links made before that change still land on it.
+  { path: "/pdf", feature: "fileTranslation" },
+  { path: "/ebooks", feature: "fileTranslation" },
   { path: "/tts" },
-  { path: "/difficult-words" },
+  // Chat lives in the side panel.
+  { path: "/chat", feature: "sidePanel" },
+  { path: "/notebase" },
+  { path: "/mcp" },
+  { path: "/difficult-words", feature: "difficultWords" },
   // Advanced is a sidebar GROUP with no page of its own; this path only exists
   // so links made before that change still land somewhere.
   { path: "/advanced" },
   { path: "/help-and-community" },
+  // Only a yearly member who can gift friends sees it; the page sends anyone else home.
+  { path: "/gift" },
 
   // Detail pages drilled into from a `ConfigNavItem`. They own no sidebar entry — the
   // sidebar lists its links itself — but route exactly like any other page.
   { path: "/advanced/glossary", feature: "glossary" },
   { path: "/advanced/glossary/:glossaryId", feature: "glossary" },
   { path: "/advanced/simple-mode" },
+  { path: "/advanced/other-settings" },
   { path: "/preference/config-backup" },
   { path: "/preference/extension-activation" },
+  { path: "/preference/shortcuts" },
   { path: "/page-translation/custom-css" },
   { path: "/page-translation/prompts" },
   { path: "/page-translation/translation-control" },

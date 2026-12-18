@@ -7,6 +7,12 @@ import type {
 import type { PageTranslateRange } from "@/types/config/translate"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
 import {
+  DEFAULT_CHAT_PROVIDER_ID,
+  DEFAULT_PROVIDER_CONFIG,
+  MICROSOFT_TRANSLATE_PROVIDER_ID,
+} from "@read-frog/providers"
+import { FLOATING_BUTTON_TOOL_IDS } from "@/types/config/floating-button"
+import {
   buildDictionaryActionLayout,
   buildImproveWritingActionLayout,
   buildSentenceAnalysisActionLayout,
@@ -27,16 +33,12 @@ import {
 import { DEFAULT_DIFFICULT_WORDS_SHORTCUT_KEY } from "./difficult-words"
 import { DEFAULT_GLOSSARY_CONFIG } from "./glossary"
 import { DEFAULT_NODE_TRANSLATION_SHORTCUT_KEY } from "./hotkeys"
+import { DEFAULT_INPUT_TRANSLATION_SHORTCUT_KEY } from "./input-translation"
 import {
   DEFAULT_SUBTITLE_TRANSLATE_PROMPTS_CONFIG,
   DEFAULT_TRANSLATE_PROMPTS_CONFIG,
 } from "./prompt"
-import {
-  buildDefaultProviderConfigList,
-  DEFAULT_PROVIDER_CONFIG,
-  DEFAULT_PROVIDER_CONFIG_LIST,
-  MICROSOFT_TRANSLATE_PROVIDER_ID,
-} from "./providers"
+import { DEFAULT_PROVIDER_CONFIG_LIST, buildDefaultProviderConfigList } from "./providers"
 import {
   DEFAULT_ANNOTATION_MODE_SHORTCUT_KEY,
   DEFAULT_SELECTION_ANNOTATION_SHORTCUT_KEY,
@@ -45,6 +47,7 @@ import {
   SELECTION_TOOLBAR_FEATURE_IDS,
 } from "./selection"
 import { DEFAULT_SIDE_CONTENT_WIDTH } from "./side"
+import { DEFAULT_SIDE_PANEL_SHORTCUT_KEYS } from "./side-panel-shortcuts"
 import {
   DEFAULT_BACKGROUND_OPACITY,
   DEFAULT_DISPLAY_MODE,
@@ -77,9 +80,8 @@ export { CONFIG_STORAGE_KEY } from "./config-storage-key"
 export const LAST_SYNCED_CONFIG_STORAGE_KEY = "lastSyncedConfig"
 export const GOOGLE_DRIVE_TOKEN_STORAGE_KEY = "__googleDriveToken"
 
-export const THEME_STORAGE_KEY = "theme"
 export const DEFAULT_DETECTED_CODE = "en" as const
-export const CONFIG_SCHEMA_VERSION = 134
+export const CONFIG_SCHEMA_VERSION = 157
 
 export const DEFAULT_FLOATING_BUTTON_POSITION = 0.66
 export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"
@@ -229,14 +231,18 @@ export const DEFAULT_CONFIG: Config = {
   tts: DEFAULT_TTS_CONFIG,
   floatingButton: {
     enabled: true,
+    visible: true,
     position: DEFAULT_FLOATING_BUTTON_POSITION,
     side: DEFAULT_FLOATING_BUTTON_SIDE,
     disabledFloatingButtonPatterns: [],
-    clickAction: "translate",
-    locked: false,
+    clickAction: "panel",
+    locked: true,
+    order: [...FLOATING_BUTTON_TOOL_IDS],
+    unpinned: [],
   },
   selectionToolbar: {
     enabled: true,
+    visible: true,
     disabledSelectionToolbarPatterns: [],
     opacity: DEFAULT_SELECTION_OVERLAY_OPACITY,
     placement: "followDirection",
@@ -289,7 +295,8 @@ export const DEFAULT_CONFIG: Config = {
     width: DEFAULT_SIDE_CONTENT_WIDTH,
   },
   betaExperience: {
-    enabled: false,
+    cloudSync: false,
+    toolkit: false,
   },
   contextMenu: {
     enabled: true,
@@ -303,6 +310,8 @@ export const DEFAULT_CONFIG: Config = {
     fromLang: "targetCode",
     toLang: "sourceCode",
     enableCycle: false,
+    hotkey: "tripleSpace",
+    shortcut: DEFAULT_INPUT_TRANSLATION_SHORTCUT_KEY,
     timeThreshold: 300,
   },
   videoSubtitles: {
@@ -315,12 +324,15 @@ export const DEFAULT_CONFIG: Config = {
       udemy: "manual",
       edx: "manual",
       primevideo: "manual",
+      coursera: "manual",
     },
     toggleShortcut: DEFAULT_SUBTITLES_TOGGLE_SHORTCUT_KEY,
     providerId: MICROSOFT_TRANSLATE_PROVIDER_ID,
     style: {
       displayMode: DEFAULT_DISPLAY_MODE,
       translationPosition: DEFAULT_TRANSLATION_POSITION,
+      blurTranslation: false,
+      keepStillWhenControlsAppear: false,
       main: {
         fontFamily: DEFAULT_FONT_FAMILY,
         fontScale: DEFAULT_FONT_SCALE,
@@ -363,6 +375,7 @@ export const DEFAULT_CONFIG: Config = {
     disabledBuiltInRules: [],
   },
   uiLanguage: "auto",
+  theme: "system",
   translationHub: {
     enabled: true,
     shortcut: DEFAULT_TRANSLATION_HUB_SHORTCUT_KEY,
@@ -370,6 +383,7 @@ export const DEFAULT_CONFIG: Config = {
     sourceCode: null,
     targetCode: null,
     promptId: DEFAULT_TRANSLATE_PROMPTS_CONFIG.promptId,
+    noteSuggestion: false,
   },
   glossary: { ...DEFAULT_GLOSSARY_CONFIG },
   builtInAi: { models: {} },
@@ -377,6 +391,21 @@ export const DEFAULT_CONFIG: Config = {
     enabled: !__PURE_BUILD__,
     shortcut: DEFAULT_DIFFICULT_WORDS_SHORTCUT_KEY,
     lookupActionId: BUILT_IN_DICTIONARY_ACTION_ID,
+  },
+  pdf: { viewerButton: true },
+  fileTranslation: { enabled: !__PURE_BUILD__ },
+  siteIntros: { enabled: !__PURE_BUILD__ },
+  sidePanel: {
+    enabled: true,
+    followSelection: false,
+    shortcut: DEFAULT_SIDE_PANEL_SHORTCUT_KEYS.panel,
+    translateShortcut: DEFAULT_SIDE_PANEL_SHORTCUT_KEYS.translate,
+  },
+  chat: {
+    providerId: __PURE_BUILD__ ? DEFAULT_PROVIDER_CONFIG.openai.id : DEFAULT_CHAT_PROVIDER_ID,
+    toolPermissions: {},
+    webAccess: true,
+    imageInput: {},
   },
 }
 

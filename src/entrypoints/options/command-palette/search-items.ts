@@ -1,11 +1,12 @@
 import type { GeneratedI18nStructure } from "#i18n"
-import type { DistributionCapability } from "@/utils/distribution"
+import type { BetaFeatureId } from "@/types/config/beta-experience"
 import type { FeatureTag } from "@/utils/features"
-import { isDistributionCapabilityEnabled } from "@/utils/distribution"
+import { BETA_FEATURES } from "@/utils/beta-features"
 import {
   CUSTOM_ACTION_LAYOUT_SECTION_ID,
   CUSTOM_ACTION_NOTEBASE_SECTION_ID,
   SIMPLE_MODE_SECTION_ID,
+  SITE_INTROS_SECTION_ID,
 } from "@/utils/navigation"
 
 type I18nKey = keyof GeneratedI18nStructure
@@ -16,17 +17,20 @@ export interface SearchItem {
   titleKey: string
   descriptionKey?: string
   pageKey: string
-  requiredCapabilities?: readonly DistributionCapability[]
   /**
    * The feature a section belongs to when its page does not, so simple mode takes it away
    * with that feature, like the feature's pages: choosing it lands on the feature's switch.
    */
   feature?: FeatureTag
   /**
-   * Found only while its section is shown. difficultWords: while the feature is open to the
-   * account (in testing, its page is hidden too). sidePanel: in browsers with a side panel.
+   * Found only where its section can show. difficultWords: while the feature is not closed to
+   * the account (in testing, its page is hidden too). sidePanel: in a browser with a side panel.
+   * betaFeatures: while at least one beta feature is available in this browser. pdfViewerButton:
+   * in browsers whose own PDF viewer can show the button.
    */
-  gate?: "difficultWords" | "sidePanel"
+  gate?: "difficultWords" | "sidePanel" | "betaFeatures" | "pdfViewerButton"
+  /** Present on per-feature beta rows so availability follows the registry. */
+  betaFeatureId?: BetaFeatureId
 }
 
 type SearchItemDefinition = Omit<SearchItem, "titleKey" | "descriptionKey" | "pageKey"> & {
@@ -35,15 +39,23 @@ type SearchItemDefinition = Omit<SearchItem, "titleKey" | "descriptionKey" | "pa
   pageKey: I18nKey
 }
 
-const SEARCH_ITEM_DEFINITIONS = [
+const definitions: SearchItemDefinition[] = [
   // Advanced page
   {
-    // The page's list of switches, under the description that says what turning a feature off
+    // The page's Features section, under the description that says what turning a feature off
     // does. Not its first row: the row a link names lights up as the one it pointed at.
     sectionId: SIMPLE_MODE_SECTION_ID,
     route: "/advanced/simple-mode",
     titleKey: "options.simpleMode.title",
     descriptionKey: "options.simpleMode.pageDescription",
+    pageKey: "options.simpleMode.title",
+  },
+  {
+    // In the page's Tips section, after the features.
+    sectionId: SITE_INTROS_SECTION_ID,
+    route: "/advanced/simple-mode",
+    titleKey: "options.simpleMode.tips.siteIntros.title",
+    descriptionKey: "options.simpleMode.tips.siteIntros.description",
     pageKey: "options.simpleMode.title",
   },
   {
@@ -60,18 +72,23 @@ const SEARCH_ITEM_DEFINITIONS = [
     descriptionKey: "options.advanced.glossary.library.description",
     pageKey: "options.advanced.glossary.title",
   },
+  {
+    sectionId: "analytics",
+    route: "/advanced/other-settings",
+    titleKey: "options.advanced.otherSettings.userExperience.analytics.title",
+    descriptionKey: "options.advanced.otherSettings.userExperience.analytics.description",
+    pageKey: "options.advanced.otherSettings.title",
+  },
   // Usage page
   {
     sectionId: "built-in-ai-usage",
     route: "/usage",
-    requiredCapabilities: ["hostedAi"],
     titleKey: "options.apiProviders.builtInAiUsage.title",
     pageKey: "options.usage.title",
   },
   {
     sectionId: "subtitles-ai-quota",
     route: "/usage",
-    requiredCapabilities: ["aiSubtitles"],
     feature: "videoSubtitles",
     titleKey: "options.videoSubtitles.aiQuota.title",
     descriptionKey: "options.videoSubtitles.aiQuota.description",
@@ -123,13 +140,6 @@ const SEARCH_ITEM_DEFINITIONS = [
     pageKey: "options.preference.title",
   },
   {
-    sectionId: "webdav-sync",
-    route: "/preference",
-    titleKey: "options.preference.config.webdav.title",
-    descriptionKey: "options.preference.config.webdav.description",
-    pageKey: "options.preference.title",
-  },
-  {
     sectionId: "manual-config-sync",
     route: "/preference",
     titleKey: "options.preference.config.manualSync.title",
@@ -154,88 +164,96 @@ const SEARCH_ITEM_DEFINITIONS = [
   {
     sectionId: "beta-experience",
     route: "/preference",
-    titleKey: "options.preference.userExperience.beta.title",
-    descriptionKey: "options.preference.userExperience.beta.description",
+    gate: "betaFeatures",
+    titleKey: "options.preference.betaExperience.title",
+    descriptionKey: "options.preference.betaExperience.description",
     pageKey: "options.preference.title",
   },
-  {
-    sectionId: "analytics",
-    requiredCapabilities: ["analytics"],
+  ...BETA_FEATURES.map((feature): SearchItemDefinition => ({
+    sectionId: feature.sectionId,
     route: "/preference",
-    titleKey: "options.preference.userExperience.analytics.title",
-    descriptionKey: "options.preference.userExperience.analytics.description",
+    betaFeatureId: feature.id,
+    titleKey: feature.titleKey,
+    descriptionKey: feature.descriptionKey,
     pageKey: "options.preference.title",
-  },
+  })),
 
-  // Shortcuts page
+  // Shortcuts page, inside Preference
   {
     sectionId: "page-translation-shortcut",
-    route: "/shortcuts",
+    route: "/preference/shortcuts",
     titleKey: "options.shortcuts.pageTranslation.title",
     descriptionKey: "options.shortcuts.pageTranslation.description",
     pageKey: "options.shortcuts.title",
   },
   {
     sectionId: "translation-mode-shortcut",
-    route: "/shortcuts",
+    route: "/preference/shortcuts",
     titleKey: "options.shortcuts.translationMode.title",
     descriptionKey: "options.shortcuts.translationMode.description",
     pageKey: "options.shortcuts.title",
   },
   {
     sectionId: "difficult-words-shortcut",
-    route: "/shortcuts",
+    route: "/preference/shortcuts",
     titleKey: "options.shortcuts.difficultWords.title",
     descriptionKey: "options.shortcuts.difficultWords.description",
     pageKey: "options.shortcuts.title",
     gate: "difficultWords",
-    requiredCapabilities: ["difficultWords"],
+    feature: "difficultWords",
   },
   {
     sectionId: "selection-translation-shortcut",
-    route: "/shortcuts",
+    route: "/preference/shortcuts",
     titleKey: "options.shortcuts.selectionTranslation.title",
     descriptionKey: "options.shortcuts.selectionTranslation.description",
     pageKey: "options.shortcuts.title",
   },
   {
     sectionId: "selection-speak-shortcut",
-    route: "/shortcuts",
+    route: "/preference/shortcuts",
     titleKey: "options.shortcuts.selectionSpeak.title",
     descriptionKey: "options.shortcuts.selectionSpeak.description",
     pageKey: "options.shortcuts.title",
   },
   {
     sectionId: "selection-annotation-mode-shortcut",
-    route: "/shortcuts",
+    route: "/preference/shortcuts",
     titleKey: "options.shortcuts.selectionAnnotationMode.title",
     descriptionKey: "options.shortcuts.selectionAnnotationMode.description",
     pageKey: "options.shortcuts.title",
   },
   {
     sectionId: "subtitles-toggle-shortcut",
-    route: "/shortcuts",
+    route: "/preference/shortcuts",
     titleKey: "options.shortcuts.subtitlesToggle.title",
     descriptionKey: "options.shortcuts.subtitlesToggle.description",
     pageKey: "options.shortcuts.title",
   },
   {
     sectionId: "node-translation-hotkey",
-    route: "/shortcuts",
+    route: "/preference/shortcuts",
     titleKey: "options.shortcuts.nodeTranslation.title",
     descriptionKey: "options.shortcuts.nodeTranslation.description",
     pageKey: "options.shortcuts.title",
   },
   {
+    sectionId: "input-translation-hotkey",
+    route: "/preference/shortcuts",
+    titleKey: "options.shortcuts.inputTranslation.title",
+    descriptionKey: "options.shortcuts.inputTranslation.description",
+    pageKey: "options.shortcuts.title",
+  },
+  {
     sectionId: "translation-hub-shortcut",
-    route: "/shortcuts",
+    route: "/preference/shortcuts",
     titleKey: "options.shortcuts.translationHub.title",
     descriptionKey: "options.shortcuts.translationHub.description",
     pageKey: "options.shortcuts.title",
   },
   {
     sectionId: "selection-action-shortcuts",
-    route: "/shortcuts",
+    route: "/preference/shortcuts",
     titleKey: "options.shortcuts.actions.title",
     descriptionKey: "options.shortcuts.actions.description",
     pageKey: "options.shortcuts.title",
@@ -246,9 +264,7 @@ const SEARCH_ITEM_DEFINITIONS = [
     sectionId: "provider-config",
     route: "/api-providers",
     titleKey: "options.apiProviders.configTitle",
-    descriptionKey: __PURE_BUILD__
-      ? "options.apiProviders.descriptionPure"
-      : "options.apiProviders.description",
+    descriptionKey: "options.apiProviders.description",
     pageKey: "options.apiProviders.title",
   },
   {
@@ -292,7 +308,6 @@ const SEARCH_ITEM_DEFINITIONS = [
   {
     // The Notebase tab trigger itself; the scroll activates it.
     sectionId: CUSTOM_ACTION_NOTEBASE_SECTION_ID,
-    requiredCapabilities: ["notebase"],
     route: "/custom-actions",
     titleKey: "options.selectionToolbar.customActions.form.notebase.title",
     descriptionKey: "options.selectionToolbar.customActions.form.notebase.description",
@@ -441,7 +456,84 @@ const SEARCH_ITEM_DEFINITIONS = [
     pageKey: "options.translation.title",
   },
 
+  // File Translation page
+  {
+    sectionId: "pdf",
+    route: "/file-translation",
+    titleKey: "options.pdf.title",
+    descriptionKey: "options.pdf.description",
+    pageKey: "options.fileTranslation.title",
+  },
+  {
+    sectionId: "ebooks",
+    route: "/file-translation",
+    titleKey: "options.ebooks.title",
+    descriptionKey: "options.ebooks.description",
+    pageKey: "options.fileTranslation.title",
+  },
+  {
+    sectionId: "pdf-viewer-button",
+    route: "/file-translation",
+    gate: "pdfViewerButton",
+    titleKey: "options.pdf.read.viewerButton.title",
+    descriptionKey: "options.pdf.read.viewerButton.description",
+    pageKey: "options.fileTranslation.title",
+  },
+  {
+    sectionId: "ebook-translation",
+    route: "/file-translation",
+    titleKey: "options.ebooks.translation.title",
+    descriptionKey: "options.ebooks.translation.description",
+    pageKey: "options.fileTranslation.title",
+  },
+
+  // Notebase page
+  {
+    sectionId: "notebase-review",
+    route: "/notebase",
+    titleKey: "options.notebase.review.title",
+    descriptionKey: "options.notebase.pageDescription",
+    pageKey: "options.notebase.title",
+  },
+  {
+    sectionId: "notebase-save",
+    route: "/notebase",
+    titleKey: "options.notebase.save.title",
+    descriptionKey: "options.notebase.save.selection.description",
+    pageKey: "options.notebase.title",
+  },
+
+  // Connect AI assistants page: its description names MCP, ChatGPT and Claude, so a search for
+  // any of them finds it.
+  {
+    sectionId: "mcp-connect",
+    route: "/mcp",
+    titleKey: "options.mcp.connect.title",
+    descriptionKey: "options.mcp.pageDescription",
+    pageKey: "options.mcp.title",
+  },
+  {
+    sectionId: "mcp-other-clients",
+    route: "/mcp",
+    titleKey: "options.mcp.connect.other.title",
+    descriptionKey: "options.mcp.connect.other.description",
+    pageKey: "options.mcp.title",
+  },
+  {
+    sectionId: "mcp-prompts",
+    route: "/mcp",
+    titleKey: "options.mcp.prompts.title",
+    pageKey: "options.mcp.title",
+  },
+
   // Floating Button page
+  {
+    sectionId: "floating-button-visible",
+    route: "/floating-button",
+    titleKey: "options.floatingButton.display.visible.title",
+    descriptionKey: "options.floatingButton.display.visible.description",
+    pageKey: "options.floatingButton.title",
+  },
   {
     sectionId: "floating-button-side",
     route: "/floating-button",
@@ -460,6 +552,7 @@ const SEARCH_ITEM_DEFINITIONS = [
     sectionId: "floating-button-click-action",
     route: "/floating-button",
     gate: "sidePanel",
+    feature: "sidePanel",
     titleKey: "options.floatingButton.clickAction.title",
     descriptionKey: "options.floatingButton.clickAction.description",
     pageKey: "options.floatingButton.title",
@@ -481,13 +574,19 @@ const SEARCH_ITEM_DEFINITIONS = [
     titleKey: "options.simpleMode.features.selectionToolbar.translate.noteSuggestion.title",
     descriptionKey: "options.selectionToolbar.actions.noteSuggestion.description",
     pageKey: "options.selectionToolbar.title",
-    requiredCapabilities: ["noteSuggestion"],
   },
   {
     sectionId: "selection-toolbar-annotation",
     route: "/selection-toolbar",
     titleKey: "options.selectionToolbar.annotation.title",
     descriptionKey: "options.selectionToolbar.annotation.enable.description",
+    pageKey: "options.selectionToolbar.title",
+  },
+  {
+    sectionId: "selection-toolbar-visible",
+    route: "/selection-toolbar",
+    titleKey: "options.selectionToolbar.display.visible.title",
+    descriptionKey: "options.selectionToolbar.display.visible.description",
     pageKey: "options.selectionToolbar.title",
   },
   {
@@ -514,11 +613,12 @@ const SEARCH_ITEM_DEFINITIONS = [
 
   // Input Translation page
   {
-    // Titled with the section, so "trigger" finds what the three presses are.
+    // Titled with the section, so "trigger" finds what runs input translation: three spaces
+    // or the reader's own shortcut, whichever the section shows.
     sectionId: "input-translation-trigger",
     route: "/input-translation",
     titleKey: "options.inputTranslation.trigger.title",
-    descriptionKey: "options.inputTranslation.trigger.description",
+    descriptionKey: "options.simpleMode.features.inputTranslation.description",
     pageKey: "options.inputTranslation.title",
   },
   {
@@ -621,22 +721,12 @@ const SEARCH_ITEM_DEFINITIONS = [
 
   // Difficult words page
   {
-    sectionId: "difficult-words-enable",
-    route: "/difficult-words",
-    titleKey: "options.difficultWords.enable.title",
-    descriptionKey: "options.difficultWords.enable.description",
-    pageKey: "options.difficultWords.title",
-    gate: "difficultWords",
-    requiredCapabilities: ["difficultWords"],
-  },
-  {
     sectionId: "difficult-words-lookup-action",
     route: "/difficult-words",
     titleKey: "options.difficultWords.lookupAction.title",
     descriptionKey: "options.difficultWords.lookupAction.description",
     pageKey: "options.difficultWords.title",
     gate: "difficultWords",
-    requiredCapabilities: ["difficultWords"],
   },
   {
     sectionId: "difficult-words-levels",
@@ -645,10 +735,15 @@ const SEARCH_ITEM_DEFINITIONS = [
     descriptionKey: "options.difficultWords.levels.description",
     pageKey: "options.difficultWords.title",
     gate: "difficultWords",
-    requiredCapabilities: ["difficultWords"],
   },
 
   // Text to Speech page
+  {
+    sectionId: "tts-read-frog-voice",
+    route: "/tts",
+    titleKey: "options.tts.voice.readFrog.title",
+    pageKey: "options.tts.title",
+  },
   {
     sectionId: "language-voice",
     route: "/tts",
@@ -684,8 +779,37 @@ const SEARCH_ITEM_DEFINITIONS = [
     descriptionKey: "options.tts.speech.volume.description",
     pageKey: "options.tts.title",
   },
-] satisfies SearchItemDefinition[]
 
-export const SEARCH_ITEMS: SearchItem[] = SEARCH_ITEM_DEFINITIONS.filter((item) =>
-  (item.requiredCapabilities ?? []).every(isDistributionCapabilityEnabled),
+  // Chat page
+  {
+    sectionId: "chat-tools",
+    route: "/chat",
+    gate: "sidePanel",
+    titleKey: "options.chat.tools.title",
+    descriptionKey: "options.chat.tools.description",
+    pageKey: "options.chat.title",
+  },
+]
+const officialRoutes = new Set([
+  "/usage",
+  "/file-translation",
+  "/notebase",
+  "/mcp",
+  "/gift",
+  "/difficult-words",
+])
+const officialSections = new Set([
+  "analytics",
+  "selection-toolbar-note-suggestion",
+  "tts-read-frog-voice",
+  CUSTOM_ACTION_NOTEBASE_SECTION_ID,
+  SITE_INTROS_SECTION_ID,
+])
+export const SEARCH_ITEMS: SearchItem[] = definitions.filter(
+  (item) =>
+    !__PURE_BUILD__ ||
+    (!officialRoutes.has(item.route) &&
+      !officialSections.has(item.sectionId) &&
+      item.betaFeatureId !== "cloudSync" &&
+      item.gate !== "difficultWords"),
 )

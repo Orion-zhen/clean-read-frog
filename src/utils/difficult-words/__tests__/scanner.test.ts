@@ -2,21 +2,42 @@
 import type { VocabEvent, VocabJudgeBlock, VocabJudgeOutput } from "@read-frog/api-contract"
 import type { DifficultWordsScannerHost } from "../scanner"
 import type { DifficultWordsFailure, DifficultWordsJudgeResponse } from "../types"
+import { VOCAB_JUDGE_MAX_TEXT_LENGTH, VOCAB_WORD_MAX_LENGTH } from "@read-frog/api-contract"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { BlockDiscovery } from "../blocks"
 import { DifficultWordsScanner } from "../scanner"
+
+const viewport = vi.hoisted(() => ({
+  /**
+   * What shows of the document, as in a frame, or `null`, nothing; unset, the
+   * whole window, as in the top one.
+   */
+  shown: undefined as
+    | { left: number; top: number; right: number; bottom: number }
+    | null
+    | undefined,
+}))
 
 // The sheet is adopted into the document, which jsdom cannot do.
 vi.mock("../styles", () => ({
   ensureDifficultWordsDocumentStyles: vi.fn<() => void>(),
   removeDifficultWordsDocumentStyles: vi.fn<() => void>(),
 }))
+vi.mock("../viewport", () => ({
+  visibleViewport: () =>
+    viewport.shown === undefined
+      ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+      : viewport.shown,
+}))
 
 class FakeIntersectionObserver {
   static latest: FakeIntersectionObserver | null = null
   readonly observed = new Set<Element>()
 
-  constructor(private readonly callback: IntersectionObserverCallback) {
+  constructor(
+    private readonly callback: IntersectionObserverCallback,
+    readonly options?: IntersectionObserverInit,
+  ) {
     FakeIntersectionObserver.latest = this
   }
 
@@ -91,6 +112,7 @@ function createHost(judge: Judge) {
     onMarksChange: vi.fn<DifficultWordsScannerHost["onMarksChange"]>(),
     seen: vi.fn<DifficultWordsScannerHost["seen"]>(),
     onEmpty: vi.fn<DifficultWordsScannerHost["onEmpty"]>(),
+    onAsks: vi.fn<DifficultWordsScannerHost["onAsks"]>(),
   } satisfies DifficultWordsScannerHost
 }
 
@@ -120,6 +142,20 @@ function judgeHard(hard: string[], v: number | (() => number) = 1): Judge {
         lang: "en",
         v: typeof v === "function" ? v() : v,
         hard: findWords(block.text, hard),
+      })),
+    )
+}
+
+/** Judges every block as English, marking none and picking the words of `asked` to ask about. */
+function judgeAsking(asked: string[], p = 0.5): Judge {
+  return (blocks) =>
+    answer(
+      blocks.map((block) => ({
+        id: block.id,
+        lang: "en",
+        v: 1,
+        hard: [],
+        ask: findWords(block.text, asked).map((word) => ({ ...word, p })),
       })),
     )
 }
@@ -224,6 +260,7 @@ beforeEach(() => {
 afterEach(() => {
   scanner?.dispose()
   scanner = null
+  viewport.shown = undefined
   registry.clear()
   document.body.replaceChildren()
   Reflect.deleteProperty(Range.prototype, "getBoundingClientRect")
@@ -252,12 +289,94 @@ describe("DifficultWordsScanner", () => {
     expect(host.onMarksChange).toHaveBeenCalled()
   })
 
+  it("judges a screen ahead of the viewport, and of the boxes the page scrolls when asked", async () => {
+    document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
+    scanner = new DifficultWordsScanner(createHost(judgeHard([])))
+    expect(FakeIntersectionObserver.latest!.options).toEqual({ rootMargin: "100% 0px 100% 0px" })
+
+    scanner.dispose()
+    scanner = new DifficultWordsScanner(createHost(judgeHard([])), { scrollMargin: "100%" })
+    expect(FakeIntersectionObserver.latest!.options).toEqual({
+      rootMargin: "100% 0px 100% 0px",
+      scrollMargin: "100%",
+    })
+  })
+
+  it("tells the words marked, each once", async () => {
+    document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">An ephemeral, ubiquitous mat.</p>`
+    const started = await startScanner(createHost(judgeHard(["ubiquitous", "ephemeral"])))
+    scanner = started.scanner
+    started.observer.fire([$("#a"), $("#b")])
+    await flush()
+
+    expect(scanner.markedLemmas().sort()).toEqual(["en\u0000ephemeral", "en\u0000ubiquitous"])
+    expect(scanner.count).toBe(2)
+  })
+
+  it("cuts a long paragraph to the limit without splitting an emoji", async () => {
+    const before = "a".repeat(VOCAB_JUDGE_MAX_TEXT_LENGTH - 1)
+    document.body.innerHTML = `<p id="a">${before}😀 tail</p>`
+    const host = createHost(judgeHard([]))
+    const started = await startScanner(host)
+    scanner = started.scanner
+
+    started.observer.fire([$("#a")])
+    await flush()
+
+    expect(host.judge.mock.calls[0]![0]).toEqual([
+      { id: "b1", text: before, group: expect.any(String) },
+    ])
+  })
+
   it("says so when the page has nothing to read", async () => {
     document.body.innerHTML = "<pre>const x = 1</pre><p> </p>"
     const host = createHost(judgeHard([]))
     scanner = (await startScanner(host)).scanner
 
     expect(host.onEmpty).toHaveBeenCalledTimes(1)
+  })
+
+  it("leaves a document it is told to skip unjudged, and judges what comes once that ends", async () => {
+    // The ebook reader's page, around a book whose words are in frames of their own.
+    let skipping = true
+    document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
+    const host = createHost(judgeHard(["ubiquitous"]))
+    scanner = new DifficultWordsScanner(host, { skipDocument: () => skipping })
+    scanner.start()
+    await vi.advanceTimersByTimeAsync(50)
+    const observer = FakeIntersectionObserver.latest!
+    observer.fire([$("#a")])
+    await flush()
+
+    expect(host.judge).not.toHaveBeenCalled()
+    expect(painted()).toEqual([])
+    expect(host.onEmpty).not.toHaveBeenCalled()
+
+    // The site's app went on to a page of its own, past the reader.
+    skipping = false
+    const next = document.createElement("p")
+    next.id = "b"
+    next.textContent = "A ubiquitous mat."
+    document.body.append(next)
+    await vi.advanceTimersByTimeAsync(100)
+    observer.fire([$("#b")])
+    await flush()
+
+    expect(host.judge).toHaveBeenCalledTimes(1)
+    expect(host.judge.mock.calls[0]![0]).toEqual([
+      { id: "b2", text: "A ubiquitous mat.", group: expect.any(String) },
+    ])
+    expect(painted()).toEqual(["ubiquitous"])
+  })
+
+  it("does not call a document it skips empty", async () => {
+    document.body.innerHTML = "<pre>const x = 1</pre>"
+    const host = createHost(judgeHard([]))
+    scanner = new DifficultWordsScanner(host, { skipDocument: () => true })
+    scanner.start()
+    await vi.advanceTimersByTimeAsync(50)
+
+    expect(host.onEmpty).not.toHaveBeenCalled()
   })
 
   it("groups neighbouring paragraphs, for the short ones to be detected together, the nearest first", async () => {
@@ -1077,6 +1196,24 @@ describe("DifficultWordsScanner", () => {
       expect(host.onRecovered).toHaveBeenCalledTimes(1)
     })
 
+    it("asks nothing when halted from the start, as a section opened while signed out is, until resumed", async () => {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
+      const host = createHost(judgeHard(["ubiquitous"]))
+      scanner = new DifficultWordsScanner(host)
+      scanner.halt({ kind: "signedOut" })
+      scanner.start()
+      await vi.advanceTimersByTimeAsync(50)
+      FakeIntersectionObserver.latest!.fire([$("#a")])
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(host.judge).not.toHaveBeenCalled()
+
+      scanner.resume()
+      await settle()
+
+      expect(host.judge).toHaveBeenCalledTimes(1)
+      expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+    })
+
     it("tries again on its own when offline, waiting longer each time", async () => {
       document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
       const host = createHost(failing({ kind: "offline" }))
@@ -1327,6 +1464,37 @@ describe("DifficultWordsScanner", () => {
       expect(host.seen).toHaveBeenCalledTimes(1)
     })
 
+    it("counts in a frame only the words that show of it, not the whole frame's", async () => {
+      // A chapter laid out a page beside the other, the second one showing.
+      viewport.shown = { left: 600, top: 0, right: 1200, bottom: 700 }
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">An ephemeral mat.</p>`
+      const host = createHost(judgeHard(["ubiquitous", "ephemeral"]))
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a"), $("#b")])
+      await flush()
+      onScreen($("#a"))
+      vi.spyOn($("#b"), "getBoundingClientRect").mockReturnValue({
+        top: 0,
+        bottom: 20,
+        left: 700,
+        right: 800,
+        width: 100,
+        height: 20,
+      } as DOMRect)
+
+      await vi.advanceTimersByTimeAsync(1_500)
+
+      expect(host.seen).toHaveBeenCalledTimes(1)
+      expect(host.seen).toHaveBeenCalledWith([
+        { lang: "en", v: 1, word: "ephemeral", lemma: "ephemeral" },
+      ])
+      // Out of sight, the frame shows nothing.
+      viewport.shown = null
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(host.seen).toHaveBeenCalledTimes(1)
+    })
+
     it("does not count the time the page is hidden", async () => {
       document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
       const host = createHost(judgeHard(["ubiquitous"]))
@@ -1429,6 +1597,147 @@ describe("DifficultWordsScanner", () => {
 
     scanner.hideLemma("en", "ubiquitous")
     expect(scanner.currentMark(mark)).toBeNull()
+  })
+
+  describe("the words picked to ask about", () => {
+    const FAR = "Supplies began to dwindle. Nobody had kept a ledger of the coal."
+    const NEAR = "The crews reached a tentative agreement, and the ledger was closed."
+
+    it("keeps the ones an answer picks, each once with its sentence, the nearest first", async () => {
+      document.body.innerHTML = `<p id="far">${FAR}</p><p id="near">${NEAR}</p>`
+      offScreen($("#far"))
+      onScreen($("#near"))
+      const host = createHost(judgeAsking(["dwindle", "ledger", "tentative"], 0.25))
+      const started = await startScanner(host)
+      scanner = started.scanner
+      expect(scanner.asks()).toEqual([])
+
+      started.observer.fire([$("#far"), $("#near")])
+      await flush()
+
+      expect(host.onAsks).toHaveBeenCalledTimes(1)
+      expect(scanner.asks()).toEqual([
+        {
+          lang: "en",
+          word: "tentative",
+          lemma: "tentative",
+          p: 0.25,
+          before: "The crews reached a ",
+          after: " agreement, and the ledger was closed.",
+        },
+        // Picked in both paragraphs: asked once, where it is nearest.
+        {
+          lang: "en",
+          word: "ledger",
+          lemma: "ledger",
+          p: 0.25,
+          before: "The crews reached a tentative agreement, and the ",
+          after: " was closed.",
+        },
+        {
+          lang: "en",
+          word: "dwindle",
+          lemma: "dwindle",
+          p: 0.25,
+          before: "Supplies began to ",
+          after: ".",
+        },
+      ])
+    })
+
+    it("puts the words of a paragraph hidden since it was judged last, after those on screen", async () => {
+      // A tab panel closed, or a single-page app's previous view kept in the page: no box.
+      document.body.innerHTML = `<p id="old" hidden>${FAR}</p><p id="near">${NEAR}</p>`
+      onScreen($("#near"))
+      const host = createHost(judgeAsking(["dwindle", "tentative"]))
+      const started = await startScanner(host)
+      scanner = started.scanner
+
+      started.observer.fire([$("#old"), $("#near")])
+      await flush()
+
+      expect(scanner.asks().map((word) => word.word)).toEqual(["tentative", "dwindle"])
+    })
+
+    it("says nothing of an answer that picks none", async () => {
+      document.body.innerHTML = `<p id="a">${NEAR}</p>`
+      const host = createHost(judgeHard(["tentative"]))
+      const started = await startScanner(host)
+      scanner = started.scanner
+
+      started.observer.fire([$("#a")])
+      await flush()
+
+      expect(host.onAsks).not.toHaveBeenCalled()
+      expect(scanner.asks()).toEqual([])
+    })
+
+    it("leaves out a word said known since, and brings it back when that is undone", async () => {
+      document.body.innerHTML = `<p id="a">${NEAR}</p>`
+      const host = createHost(judgeAsking(["tentative", "ledger"]))
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a")])
+      await flush()
+
+      scanner.hideLemma("en", "tentative")
+      expect(scanner.asks().map((word) => word.word)).toEqual(["ledger"])
+
+      scanner.showLemma("en", "tentative")
+      expect(scanner.asks().map((word) => word.word)).toEqual(["tentative", "ledger"])
+    })
+
+    it("drops the ones of a paragraph that changed, left the page, or was judged again without any", async () => {
+      document.body.innerHTML = `<p id="a">${NEAR}</p><p id="b">${FAR}</p>`
+      let asking = true
+      const host = createHost((blocks) =>
+        asking ? judgeAsking(["tentative", "dwindle"])(blocks) : judgeHard([])(blocks),
+      )
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a"), $("#b")])
+      await flush()
+      expect(scanner.asks().map((word) => word.word)).toEqual(["tentative", "dwindle"])
+
+      // The page no longer asks: an answer comes without words to ask about.
+      asking = false
+      $("#a").textContent = "The crews reached an agreement at last."
+      $("#b").remove()
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(scanner.asks()).toEqual([])
+    })
+
+    it("leaves out a word too long for its answer to be recorded, and one not where the answer says", async () => {
+      const long = "a".repeat(VOCAB_WORD_MAX_LENGTH + 1)
+      document.body.innerHTML = `<p id="a">A ${long} and a tentative plan.</p>`
+      const host = createHost((blocks) =>
+        answer(
+          blocks.map((block) => ({
+            id: block.id,
+            lang: "en" as const,
+            v: 1,
+            hard: [],
+            ask: [
+              { w: long, lemma: long, at: [2], p: 0.5 },
+              { w: "plan", lemma: "plan", at: [3], p: 0.5 },
+              {
+                w: "tentative",
+                lemma: "tentative",
+                at: [0, block.text.indexOf("tentative")],
+                p: 0.5,
+              },
+            ],
+          })),
+        ),
+      )
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a")])
+      await flush()
+
+      expect(scanner.asks().map((word) => word.word)).toEqual(["tentative"])
+    })
   })
 
   it("does not send a paragraph that went out of range before it was sent", async () => {

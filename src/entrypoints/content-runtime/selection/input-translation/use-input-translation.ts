@@ -1,4 +1,7 @@
 import type { LanguageTag } from "@read-frog/definitions"
+import type { HotkeyChord } from "@tanstack/hotkeys"
+import type { InputTranslationHotkey } from "@/utils/constants/input-translation"
+import { matchesKeyboardEvent } from "@tanstack/hotkeys"
 import { useAtomValue } from "jotai"
 import { createElement, useCallback, useEffect, useRef } from "react"
 import { BuiltInAiErrorToastDescription } from "@/components/built-in-ai-request-id"
@@ -11,13 +14,19 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { INPUT_REPLACE_REQUEST_TYPE } from "@/utils/constants/input-injector"
 import { promptForBuiltInAiRefusal } from "@/utils/content-runtime/built-in-ai-prompt"
 import { getDeepActiveElement } from "@/utils/dom/active-element"
+import { toastProviderNeedsReselect } from "@/utils/host/translate/translate-text"
 import { translateTextForInput } from "@/utils/host/translate/translate-variants"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { HostedAiProviderUnavailableError } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
+import { isShortcutEmpty, isValidShortcut } from "@/utils/shortcut"
+import { readEditableText } from "./editable-text"
 
 const log = createLogger("selection/input-translation")
 
@@ -140,9 +149,10 @@ function setTextWithUndo(
 /**
  * A Built-in AI refusal is a state the user can act on, not a defect: without a word the
  * spinner just appears and disappears and the feature reads as broken. A guest is asked to
- * log in and a spent pool to upgrade, whether the status check refused before the request
- * or the server during it; either can instead switch to machine translation and type the
- * spaces again. Any other hosted denial, and Ultra's spent pool, says so in a toast. So
+ * log in and a spent pool to upgrade (Ultra's to buy a credit pack), whether the status
+ * check refused before the request or the server during it; either can instead switch to
+ * machine translation and trigger it again. Any other hosted denial, and Ultra's spent pool
+ * when it may not buy a pack, says so in a toast. So
  * does a Built-in AI call that failed, with its request id for the user to report it by.
  */
 async function reportInputTranslationFailure(error: unknown): Promise<void> {
@@ -170,6 +180,24 @@ async function reportInputTranslationFailure(error: unknown): Promise<void> {
   }
 }
 
+/**
+ * The text field the keys go to, or null. Never a password field: what is in one must not
+ * leave it, and its keys are left alone.
+ */
+function getFocusedField(): HTMLInputElement | HTMLTextAreaElement | HTMLElement | null {
+  const activeElement = getDeepActiveElement()
+  if (activeElement instanceof HTMLInputElement) {
+    return activeElement.type === "password" ? null : activeElement
+  }
+  if (
+    activeElement instanceof HTMLTextAreaElement ||
+    (activeElement instanceof HTMLElement && activeElement.isContentEditable)
+  ) {
+    return activeElement
+  }
+  return null
+}
+
 export function useInputTranslation() {
   const inputTranslationConfig = useAtomValue(configFieldsAtomMap.inputTranslation)
   const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
@@ -177,36 +205,48 @@ export function useInputTranslation() {
   const isTranslatingRef = useRef(false)
 
   const handleTranslation = useCallback(
-    async (element: HTMLInputElement | HTMLTextAreaElement | HTMLElement) => {
+    async (
+      element: HTMLInputElement | HTMLTextAreaElement | HTMLElement,
+      trigger: InputTranslationHotkey,
+    ) => {
       if (isTranslatingRef.current) return
-
-      // Security: skip password fields to prevent exposing sensitive data
-      if (element instanceof HTMLInputElement && element.type === "password") {
-        return
-      }
 
       // Get the text content based on element type
       let text: string
       if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
         text = element.value
       } else if (element.isContentEditable) {
-        // textContent joins paragraphs and drops <br> line breaks in rich editors.
-        text = element.innerText || ""
+        text = readEditableText(element)
       } else {
         return
       }
 
-      // Remove trailing whitespace added by space key presses
       text = text.trim()
 
-      // For input/textarea, trim whitespace immediately (execCommand works reliably).
-      // For contenteditable, skip — we'll do a single replacement after translation
-      // returns, because rich text editors can't be updated reliably from isolated world.
-      if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+      // Two of the three spaces reached the field. An input or textarea loses them now
+      // (execCommand works reliably there); a contenteditable gets one replacement after
+      // translation returns, because rich text editors can't be updated reliably from the
+      // isolated world. A custom shortcut typed nothing, so the field stays as it is.
+      if (
+        trigger === "tripleSpace" &&
+        (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)
+      ) {
         setTextWithUndo(element, text)
       }
 
       if (!text) {
+        return
+      }
+
+      // A provider deleted or turned off (here, or on a synced device) asks
+      // for a new choice, as page translation does.
+      const provider = resolveProviderRefForCapability(
+        "inputTranslation",
+        providersConfig,
+        inputTranslationConfig.providerId,
+      )
+      if (!isUsableProviderRef(provider)) {
+        toastProviderNeedsReselect(provider)
         return
       }
 
@@ -242,13 +282,7 @@ export function useInputTranslation() {
 
       try {
         // Capability-resolved so Built-in AI is not reported as unknown.
-        providerAnalytics = classifyResolvedProvider(
-          resolveProviderRefForCapability(
-            "inputTranslation",
-            providersConfig,
-            inputTranslationConfig.providerId,
-          ),
-        )
+        providerAnalytics = classifyResolvedProvider(provider)
         const translatedText = await translateTextForInput(text, fromLang, toLang, (resolved) => {
           targetLanguage = resolved
         })
@@ -267,7 +301,7 @@ export function useInputTranslation() {
         if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
           currentText = element.value
         } else if (element.isContentEditable) {
-          currentText = element.innerText || ""
+          currentText = readEditableText(element)
         } else {
           currentText = originalText
         }
@@ -304,9 +338,29 @@ export function useInputTranslation() {
   )
 
   useEffect(() => {
-    if (!inputTranslationConfig.enabled) return undefined
+    const { enabled, hotkey, shortcut, timeThreshold } = inputTranslationConfig
+    if (!enabled) return undefined
+
+    const customShortcut =
+      hotkey === "custom" && !isShortcutEmpty(shortcut) && isValidShortcut(shortcut)
+        ? (shortcut as HotkeyChord)
+        : null
+    if (hotkey === "custom" && !customShortcut) return undefined
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (customShortcut) {
+        if (!matchesKeyboardEvent(event, customShortcut)) return
+        const field = getFocusedField()
+        if (!field) return
+        // Kept from the page, as Read Frog's other shortcuts are, and from the field: on a
+        // Mac, Option with a letter types a character. A held key's repeats are kept too,
+        // but translate nothing.
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        if (!event.repeat) void handleTranslation(field, "custom")
+        return
+      }
+
       // Only process space key
       if (event.key !== SPACE_KEY) {
         // Reset on any other key
@@ -314,14 +368,8 @@ export function useInputTranslation() {
         return
       }
 
-      // Check if the active element is an input field
-      const activeElement = getDeepActiveElement()
-      const isInputField =
-        activeElement instanceof HTMLInputElement ||
-        activeElement instanceof HTMLTextAreaElement ||
-        (activeElement instanceof HTMLElement && activeElement.isContentEditable)
-
-      if (!isInputField || !activeElement) {
+      const activeElement = getFocusedField()
+      if (!activeElement) {
         spaceTimestampsRef.current = []
         return
       }
@@ -330,7 +378,6 @@ export function useInputTranslation() {
       const timestamps = spaceTimestampsRef.current
 
       // Remove timestamps older than threshold
-      const timeThreshold = inputTranslationConfig.timeThreshold
       while (timestamps.length > 0 && now - timestamps[0]! > timeThreshold * (TRIGGER_COUNT - 1)) {
         timestamps.shift()
       }
@@ -349,14 +396,17 @@ export function useInputTranslation() {
         if (allWithinThreshold) {
           event.preventDefault()
           spaceTimestampsRef.current = []
-          void handleTranslation(activeElement)
+          void handleTranslation(activeElement, "tripleSpace")
         }
       }
     }
 
-    document.addEventListener("keydown", handleKeyDown, true)
+    // On the window in the capture phase, ahead of the page's own listeners, so a custom
+    // shortcut never reaches an editor's handler, and a page stopping a key on the way
+    // cannot hide it.
+    window.addEventListener("keydown", handleKeyDown, { capture: true })
     return () => {
-      document.removeEventListener("keydown", handleKeyDown, true)
+      window.removeEventListener("keydown", handleKeyDown, { capture: true })
     }
-  }, [inputTranslationConfig.enabled, inputTranslationConfig.timeThreshold, handleTranslation])
+  }, [inputTranslationConfig, handleTranslation])
 }

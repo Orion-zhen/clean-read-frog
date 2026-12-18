@@ -1,6 +1,8 @@
+import type { APIProviderTypes } from "@read-frog/providers"
 import type { FeatureId } from "./features"
-import type { APIProviderTypes } from "@/types/config/provider"
 import { browser } from "#imports"
+import { isInPagePanel } from "./in-page-panel"
+import { sendMessage } from "./message"
 
 export interface OpenOptionsPageOptions {
   route?: `/${string}`
@@ -164,6 +166,18 @@ export function buildSimpleModeRowRoute(id: FeatureId): `/${string}` {
   return `${SIMPLE_MODE_PATH}?${params.toString()}`
 }
 
+/**
+ * The id of the simple mode page's switch for the cards that introduce features on websites, in
+ * the page's Tips section.
+ */
+export const SITE_INTROS_SECTION_ID = "site-intros"
+
+/** Route to that switch: where a card's "Hide tips" takes someone to turn the cards off. */
+export function buildSiteIntrosSettingRoute(): `/${string}` {
+  const params = new URLSearchParams({ [SECTION_QUERY_PARAM]: SITE_INTROS_SECTION_ID })
+  return `${SIMPLE_MODE_PATH}?${params.toString()}`
+}
+
 function parseCustomActionEditorTab(value: string | null): CustomActionEditorTab | null {
   const tab = value?.trim()
   return CUSTOM_ACTION_EDITOR_TABS.find((item) => item === tab) ?? null
@@ -208,6 +222,7 @@ export function consumeCustomActionDeepLink(search: string): CustomActionDeepLin
  * the popup closes itself; other browsers close it as the tab takes focus.
  */
 export async function openInNewTab(url: string) {
+  if (isInPagePanel()) return await sendMessage("openPage", { url })
   await browser.tabs.create({ url })
   // Not `tabs.getCurrent()`: in the popup, Safari answers with the tab the
   // popup belongs to, as it does in a tab.
@@ -215,6 +230,7 @@ export async function openInNewTab(url: string) {
 }
 
 export async function openOptionsPage(options?: OpenOptionsPageOptions) {
+  if (isInPagePanel()) return await sendMessage("openOptionsPage", options)
   const route = options?.route ?? ""
 
   try {

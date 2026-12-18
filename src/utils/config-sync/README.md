@@ -1,6 +1,8 @@
 # Configuration sync
 
-`createConfigSync(adapter)` runs the shared configuration sync flow. The engine owns
+`createConfigSync(adapter)` in `manual-engine.ts` runs manual sync for WebDAV and Google Drive. Pure builds do not register the upstream account sync service in `background/config-sync.ts`.
+
+The engine owns
 sync decisions, merged-config validation, and local config writes. Adapters own
 remote transport, remote config parsing/migration, and sync baseline persistence.
 The engine does not import Google Drive authentication, storage, or UI state.

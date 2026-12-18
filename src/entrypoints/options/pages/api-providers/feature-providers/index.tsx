@@ -1,5 +1,5 @@
+import type { ProviderConfig } from "@read-frog/providers"
 import type { ReactNode } from "react"
-import type { ProviderConfig } from "@/types/config/provider"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
 import { useAtomValue } from "jotai"
@@ -126,6 +126,7 @@ function CustomActionProviderItems() {
 
 export function FeatureProvidersConfig() {
   const config = useAtomValue(configAtom)
+
   return (
     <ConfigSection
       id="feature-providers"

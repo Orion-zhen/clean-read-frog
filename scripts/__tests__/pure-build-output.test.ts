@@ -65,6 +65,21 @@ describe("Pure account UI build boundaries", () => {
     ],
     [customActionPanel, "/src/components/ui/selection-popover/review-due-tab.tsx", "ReviewDueTab"],
     [
+      "/src/entrypoints/options/app-shell.tsx",
+      "/src/entrypoints/options/pages/gift/gift-dialog.tsx",
+      "GiftDialog",
+    ],
+    [
+      "/src/entrypoints/options/pages/preference/config/index.tsx",
+      "/src/entrypoints/options/pages/preference/config/cloud-sync/index.tsx",
+      "CloudSyncConfigItem",
+    ],
+    [
+      "/src/entrypoints/background/index.ts",
+      "/src/entrypoints/background/site-intro.ts",
+      "setupSiteIntroHandlers",
+    ],
+    [
       "/src/entrypoints/content-runtime/selection/app.tsx",
       "/src/entrypoints/content-runtime/selection/difficult-words/index.tsx",
       "DifficultWords",

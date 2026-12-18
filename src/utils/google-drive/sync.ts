@@ -1,5 +1,5 @@
 import type { Config } from "@/types/config/config"
-import { createConfigSync } from "../config-sync/engine"
+import { createConfigSync } from "../config-sync/manual-engine"
 import { getLastSyncedConfigAndMeta, setLastSyncConfigAndMeta } from "../config/sync"
 import { GoogleAccountChangedError, getGoogleUserInfo, getValidAccessToken } from "./auth"
 import { getRemoteConfigAndMetaWithUserEmail, setRemoteConfigAndMeta } from "./storage"

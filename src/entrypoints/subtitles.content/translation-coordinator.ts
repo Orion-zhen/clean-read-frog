@@ -3,12 +3,14 @@ import type { Config } from "@/types/config/config"
 import type { BatchQueueConfig } from "@/types/config/translate"
 import type { SubtitlesVideoContext } from "@/utils/subtitles/processor/translator"
 import type { StateData, SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
+import { dequal } from "dequal"
 import { storage } from "#imports"
-import { configSchema } from "@/types/config/config"
+import { parseConfig } from "@/utils/config/repair"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import {
   FAILED_BATCH_RETRY_MS,
   MACHINE_PLACEHOLDER_LEAD_MS,
+  PLAY_RETRY_SETTLE_MS,
   SEEK_SETTLE_MS,
   TRANSLATE_LOOK_AHEAD_MS,
 } from "@/utils/constants/subtitles"
@@ -16,11 +18,13 @@ import { DEFAULT_BATCH_CONFIG } from "@/utils/constants/translate"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { createLogger } from "@/utils/logging/logger"
+import { HostedAiProviderUnavailableError } from "@/utils/providers/provider-ref"
 import { isPermanentRequestError } from "@/utils/request/retry-policy"
 import { effectiveLookAheadMs } from "@/utils/subtitles/lookahead"
 import {
   getSubtitlesPassLimits,
   shouldUseMachinePlaceholder,
+  SubtitlesProviderNeedsReselectError,
   translateSubtitles,
   translateSubtitleWithMachine,
 } from "@/utils/subtitles/processor/translator"
@@ -66,12 +70,27 @@ function takeBatch(pending: SubtitlesFragment[], limits: BatchQueueConfig): Subt
 }
 
 /**
- * Every batch after would fail the same way: Built-in AI refused, or the error is one no
- * retry gets past — an access denial, a wrong key, an empty balance, no permission, a
- * wrong model (`isPermanentRequestError`).
+ * Every batch after would fail the same way: Built-in AI refused, or its status says the
+ * model can't run now, or the provider is gone or turned off, or the error is one no retry
+ * gets past — an access denial, a wrong key, an empty balance, no permission, a wrong model
+ * (`isPermanentRequestError`).
  */
 function failsEveryBatch(error: unknown): boolean {
-  return getBuiltInAiRefusalKind(error) !== null || isPermanentRequestError(error)
+  return (
+    getBuiltInAiRefusalKind(error) !== null ||
+    error instanceof HostedAiProviderUnavailableError ||
+    error instanceof SubtitlesProviderNeedsReselectError ||
+    isPermanentRequestError(error)
+  )
+}
+
+/** The provider subtitles use, by id, with its settings (none for Built-in AI). */
+function subtitlesProviderOf(config: Config) {
+  const { providerId } = config.videoSubtitles
+  return {
+    providerId,
+    provider: config.providersConfig.find((provider) => provider.id === providerId),
+  }
 }
 
 function errorMessage(error: unknown): string {
@@ -105,6 +124,8 @@ export class TranslationCoordinator {
   private listenersAttached = false
   /** Pending while a seek settles: see `handleSeeking`. */
   private seekSettleTimer: ReturnType<typeof setTimeout> | undefined
+  /** Pending after a play, until the video has played on: see `handlePlay`. */
+  private playRetryTimer: ReturnType<typeof setTimeout> | undefined
 
   private getFragments: () => SubtitlesFragment[]
   private getVideoElement: () => HTMLVideoElement | null
@@ -193,17 +214,19 @@ export class TranslationCoordinator {
   }
 
   /**
-   * Settings apply mid-video, as they already do for the background queue. A new provider
-   * also lifts a hold, such as one on every cue Built-in AI refused: the reader may have
-   * switched just for them.
+   * Settings apply mid-video, as they already do for the background queue. A change of the
+   * subtitles provider, another one or the same one changed (turned back on, say, here or on
+   * a synced device), also lifts a hold, such as one on every cue Built-in AI refused: the
+   * reader may have changed it just for them.
    */
   private watchProviderSettings() {
     if (this.unwatchConfig) return
     this.unwatchConfig = storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (next, previous) => {
-      const parsed = configSchema.safeParse(next)
-      if (!parsed.success) return
-      this.applyConfig(parsed.data)
-      if (parsed.data.videoSubtitles.providerId !== previous?.videoSubtitles?.providerId) {
+      if (next === null) return
+      const parsed = parseConfig(next).config
+      this.applyConfig(parsed)
+      const before = previous ? subtitlesProviderOf(parseConfig(previous).config) : null
+      if (!dequal(subtitlesProviderOf(parsed), before)) {
         this.retryFailed()
       }
     })
@@ -224,6 +247,7 @@ export class TranslationCoordinator {
     if (this.segmentationPipeline) {
       video.addEventListener("seeked", this.handleSeek)
     }
+    video.addEventListener("play", this.handlePlay)
     globalThis.document?.addEventListener("visibilitychange", this.handleVisibilityChange)
     this.listenersAttached = true
   }
@@ -231,6 +255,7 @@ export class TranslationCoordinator {
   private detachVideoListeners() {
     clearTimeout(this.seekSettleTimer)
     this.seekSettleTimer = undefined
+    this.cancelPlayRetry()
     if (!this.listenersAttached) return
     const video = this.getVideoElement()
     if (video) {
@@ -238,6 +263,7 @@ export class TranslationCoordinator {
       video.removeEventListener("seeking", this.handleSeeking)
       video.removeEventListener("seeked", this.handleTranslationTick)
       video.removeEventListener("seeked", this.handleSeek)
+      video.removeEventListener("play", this.handlePlay)
     }
     globalThis.document?.removeEventListener("visibilitychange", this.handleVisibilityChange)
     this.listenersAttached = false
@@ -252,6 +278,37 @@ export class TranslationCoordinator {
     if (this.held && document.visibilityState === "visible") {
       this.retryFailed()
     }
+  }
+
+  /**
+   * Playing on after a pause is the other cue to try again: a reader who paused over the
+   * error, with the captions gone under it, gets them back without turning subtitles off and
+   * on. Only once the video has played on for `PLAY_RETRY_SETTLE_MS`, so play and pause in
+   * quick succession send once at most. A batch sent meanwhile, such as the failed cues going
+   * again at the end of their 10 s or on a return to the tab, makes it moot
+   * (`sendNearbyBatches`). Still failing the same way, the cues hold again, and nothing more
+   * is sent until the next play.
+   */
+  private handlePlay = () => {
+    if (!this.hasFailed()) return
+    this.cancelPlayRetry()
+    this.playRetryTimer = setTimeout(() => {
+      this.playRetryTimer = undefined
+      const video = this.getVideoElement()
+      // Paused again, or a batch that came back meanwhile sent what had failed.
+      if (!video || video.paused || !this.hasFailed()) return
+      this.retryFailed()
+    }, PLAY_RETRY_SETTLE_MS)
+  }
+
+  private cancelPlayRetry() {
+    clearTimeout(this.playRetryTimer)
+    this.playRetryTimer = undefined
+  }
+
+  /** Stopped, nothing has: a play on a video it no longer follows leaves its cues alone. */
+  private hasFailed(): boolean {
+    return this.active && (this.held || this.failedCues.size > 0)
   }
 
   clearFailed() {
@@ -351,7 +408,9 @@ export class TranslationCoordinator {
    * queue paces them: once a seek settles the new place is asked for at once, whatever the
    * old one still waits on. The window decides when to request, not how much — a batch takes
    * the cues after the window too, as topping up only the cues that just scrolled into it
-   * sent one line per request during playback. A failed cue waits out its 10 s first.
+   * sent one line per request during playback. A failed cue waits out its 10 s first. A
+   * batch going out answers what a play's pending retry would ask, so that retry is dropped:
+   * failing again at once, the cues would otherwise go a second time a moment later.
    */
   private sendNearbyBatches(
     currentTimeMs: number,
@@ -370,6 +429,7 @@ export class TranslationCoordinator {
     while (pending.length > 0 && pending[0]!.start <= windowEndMs) {
       const batch = takeBatch(pending, this.batchLimits)
       pending.splice(0, batch.length)
+      this.cancelPlayRetry()
       void this.translateBatch(batch)
     }
   }
@@ -450,11 +510,11 @@ export class TranslationCoordinator {
   }
 
   /**
-   * An error every batch after would repeat, such as a spent balance or a wrong key: machine
-   * translations would cover it up for as long as the video plays. So nothing is sent until
-   * the reader retries — back to the tab, or another provider — the machine translations go
-   * at once, and the error stays up in place of the captions. The AI's lines are kept for
-   * when translation goes on.
+   * An error every batch after would repeat, such as a spent balance, a wrong key or a
+   * provider that is gone: machine translations would cover it up for as long as the video
+   * plays. So nothing is sent until the reader retries — back to the tab, or a change of the
+   * provider — the machine translations go at once, and the error stays up in place of the
+   * captions. The AI's lines are kept for when translation goes on.
    */
   private hold(error: unknown) {
     this.held = true

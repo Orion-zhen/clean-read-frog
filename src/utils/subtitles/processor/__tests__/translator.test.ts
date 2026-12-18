@@ -440,7 +440,7 @@ describe("subtitles translator", () => {
         provider: "openai",
         enabled: true,
         apiKey: "sk-test",
-        model: { model: "gpt-5-mini", isCustomModel: false, customModel: null },
+        model: { model: "gpt-5.4-mini", isCustomModel: false, customModel: null },
       } as never,
     }
 
@@ -485,7 +485,7 @@ describe("subtitles translator", () => {
         provider: "openai",
         enabled: true,
         apiKey: "sk-test",
-        model: { model: "gpt-5-mini", isCustomModel: false, customModel: null },
+        model: { model: "gpt-5.4-mini", isCustomModel: false, customModel: null },
       } as never,
     }
 
@@ -544,6 +544,22 @@ describe("Microsoft stand-ins for subtitles", () => {
 
     expect(shouldUseMachinePlaceholder(withMicrosoft("off"))).toBe(false)
     expect(shouldUseMachinePlaceholder(withMicrosoft("deleted"))).toBe(false)
+  })
+
+  // Cloud sync or an import can bring the subtitles provider turned off: it
+  // sends nothing, and nothing stands in for it.
+  it("are off for an AI provider that is turned off", async () => {
+    const { isSubtitlesProviderAi, shouldUseMachinePlaceholder } = await import("../translator")
+    const config = withMicrosoft("on")
+    const off = {
+      ...config,
+      providersConfig: config.providersConfig.map((provider) =>
+        provider.id === "openai-default" ? { ...provider, enabled: false } : provider,
+      ),
+    }
+
+    expect(isSubtitlesProviderAi(off)).toBe(false)
+    expect(shouldUseMachinePlaceholder(off)).toBe(false)
   })
 
   it("are off for a translation service, which is fast on its own", async () => {

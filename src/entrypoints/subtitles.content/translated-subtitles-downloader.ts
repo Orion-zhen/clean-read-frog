@@ -28,6 +28,7 @@ import {
   translateSubtitles,
 } from "@/utils/subtitles/processor/translator"
 import { downloadSubtitlesAsSrt } from "@/utils/subtitles/srt"
+import { getWordSeparator } from "@/utils/subtitles/utils"
 import {
   subtitlesStore,
   TranslatedDownloadPhase,
@@ -63,7 +64,7 @@ export class TranslatedSubtitlesDownloader {
     this.snapshotFetcher = this.getFetcher()
     const operationId = ++this.operationId
     const pageTitle = getSourceDocumentTitle()
-    const videoId = this.config.getVideoId?.()
+    const videoId = this.config.getDownloadVideoId?.() ?? this.config.getVideoId?.()
     this.setStatus(TranslatedDownloadPhase.Checking, null)
 
     try {
@@ -471,7 +472,9 @@ export class TranslatedSubtitlesDownloader {
   ): Promise<SubtitlesVideoContext> {
     const videoContext: SubtitlesVideoContext = {
       videoTitle: pageTitle,
-      subtitlesTextContent: sourceSubtitles.map((fragment) => fragment.text).join(""),
+      subtitlesTextContent: sourceSubtitles
+        .map((fragment) => fragment.text)
+        .join(getWordSeparator(this.fetcher.getSourceLanguage())),
     }
     const summaryContextHash = buildSubtitlesSummaryContextHash(
       videoContext,

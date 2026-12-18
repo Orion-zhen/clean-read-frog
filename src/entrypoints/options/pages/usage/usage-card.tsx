@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/base-ui/card"
 import { Separator } from "@/components/ui/base-ui/separator"
 import { Skeleton } from "@/components/ui/base-ui/skeleton"
+import { AiSubtitlesUsage } from "@/components/usage/ai-subtitles-usage"
+import { BuiltInAiUsage } from "@/components/usage/built-in-ai-usage"
 import {
   ACCOUNT_STATE,
   AccountAvatar,
@@ -22,8 +24,7 @@ import {
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { billingUrl, pricingUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
-import { AiSubtitlesUsage } from "./ai-subtitles-usage"
-import { BuiltInAiUsage } from "./built-in-ai-usage"
+import { SignedInBrowsersButton } from "./signed-in-browsers"
 
 type Account = ReturnType<typeof useUserAccountMenu>
 
@@ -32,9 +33,9 @@ function openInNewTab(url: string) {
 }
 
 /**
- * The account, its plan, and every quota it draws on, in one card. Whatever
- * the reader can do next — log in, upgrade — sits in the footer, so the quota
- * groups only ever say a line about why a bar is missing.
+ * The account, its plan, and every quota it draws on, in one card. Logging
+ * in and upgrading sit in the footer; a quota group only says a line about why
+ * a bar is missing, and links to its credit pack when the account may buy one.
  */
 export function UsageCard() {
   const account = useUserAccountMenu()
@@ -99,11 +100,14 @@ function AccountHeader({ account }: { account: Account }) {
           )}
         </div>
       </div>
-      {isPaid && (
-        <CardAction className="self-center">
-          <Button variant="outline" size="sm" onClick={() => openInNewTab(billingUrl())}>
-            {i18n.t("options.usage.manageSubscription")}
-          </Button>
+      {account.state === ACCOUNT_STATE.AUTHED && (
+        <CardAction className="flex items-center gap-2 self-center">
+          <SignedInBrowsersButton />
+          {isPaid && (
+            <Button variant="outline" size="sm" onClick={() => openInNewTab(billingUrl())}>
+              {i18n.t("options.usage.manageSubscription")}
+            </Button>
+          )}
         </CardAction>
       )}
     </CardHeader>

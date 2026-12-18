@@ -11,6 +11,8 @@ const {
   getCachedMock,
   clearDifficultWordsAccessCacheMock,
   noteDifficultWordsAccountMock,
+  noteConfigSyncSessionChangeMock,
+  clearTTSPlanCacheMock,
   fetchWithSessionTokenMock,
   onSessionCookiesChangeMock,
 } = vi.hoisted(() => ({
@@ -19,6 +21,8 @@ const {
   getCachedMock: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => undefined),
   clearDifficultWordsAccessCacheMock: vi.fn<() => Promise<void>>(async () => {}),
   noteDifficultWordsAccountMock: vi.fn<() => Promise<void>>(async () => {}),
+  noteConfigSyncSessionChangeMock: vi.fn<() => void>(),
+  clearTTSPlanCacheMock: vi.fn<() => void>(),
   fetchWithSessionTokenMock: vi.fn<typeof fetch>(async () => new Response("from the API")),
   onSessionCookiesChangeMock: vi.fn<(listener: () => void) => void>(),
 }))
@@ -35,8 +39,16 @@ vi.mock("../difficult-words", () => ({
   noteDifficultWordsAccount: noteDifficultWordsAccountMock,
 }))
 
+vi.mock("../config-sync", () => ({
+  noteConfigSyncSessionChange: noteConfigSyncSessionChangeMock,
+}))
+
 vi.mock("../hosted-ai-status", () => ({
   clearHostedAiStatusCache: clearHostedAiStatusCacheMock,
+}))
+
+vi.mock("../tts-synthesize", () => ({
+  clearTTSPlanCache: clearTTSPlanCacheMock,
 }))
 
 vi.mock("@/utils/session-cache/session-cache-group-registry", () => ({
@@ -87,8 +99,11 @@ describe("proxyFetch auth cookie listener", () => {
 
     await vi.waitFor(() => expect(clearHostedAiStatusCacheMock).toHaveBeenCalledOnce())
     expect(clearAuthCacheMock).toHaveBeenCalledOnce()
+    expect(clearTTSPlanCacheMock).toHaveBeenCalledOnce()
     // Which resets them only if the session is another one.
     expect(noteDifficultWordsAccountMock).toHaveBeenCalledOnce()
+    // And cloud sync syncs at once if it is.
+    expect(noteConfigSyncSessionChangeMock).toHaveBeenCalledOnce()
   })
 
   // Safari calls the listener with no argument at all.
@@ -137,7 +152,9 @@ describe("proxyFetch in Safari", () => {
       expect(clearAuthCacheMock).toHaveBeenCalledOnce()
       expect(clearHostedAiStatusCacheMock).toHaveBeenCalledOnce()
       expect(clearDifficultWordsAccessCacheMock).toHaveBeenCalledOnce()
+      expect(clearTTSPlanCacheMock).toHaveBeenCalledOnce()
       expect(noteDifficultWordsAccountMock).toHaveBeenCalledOnce()
+      expect(noteConfigSyncSessionChangeMock).toHaveBeenCalledOnce()
     })
   })
 

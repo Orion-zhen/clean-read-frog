@@ -36,6 +36,10 @@ export const FAILED_BATCH_RETRY_MS = 10_000
 // again: a held seek key, a seek every 30–90 ms, then sends once, for where it lands, instead
 // of a look-ahead window for every place it passes. Only time tells it from separate seeks.
 export const SEEK_SETTLE_MS = 200
+// What failed goes again once the video has played on this long after a pause: play and pause
+// in quick succession, or a drag along the progress bar, send once at most, and only if the
+// video ends up playing.
+export const PLAY_RETRY_SETTLE_MS = 500
 
 // DOM IDs
 export const READ_FROG_SUBTITLES_UI_HOST_ID = "read-frog-subtitles-ui-host"
@@ -70,6 +74,8 @@ export const WAIT_TIMEDTEXT_RESPONSE_TYPE = "READ_FROG_TIMEDTEXT_READY"
 export const TIMEDTEXT_WAIT_TIMEOUT_MS = 5000
 export const ENSURE_SUBTITLES_REQUEST_TYPE = "READ_FROG_ENSURE_SUBTITLES"
 export const ENSURE_SUBTITLES_RESPONSE_TYPE = "READ_FROG_ENSURE_SUBTITLES_DONE"
+export const TURN_OFF_SUBTITLES_REQUEST_TYPE = "READ_FROG_TURN_OFF_SUBTITLES"
+export const TURN_OFF_SUBTITLES_RESPONSE_TYPE = "READ_FROG_TURN_OFF_SUBTITLES_DONE"
 export const POST_MESSAGE_TIMEOUT_MS = 6000
 
 // TextTrack mechanism
@@ -158,6 +164,19 @@ export const EDX_NATIVE_SUBTITLES_SELECTOR = `${EDX_ACTIVE_VIDEO_SELECTOR} .clos
 export const EDX_ACTIVE_LANGUAGE_SELECTOR = ".langs-list .is-active[data-lang-code]"
 export const EDX_LAST_LINE_DURATION_MS = 3000
 
+// Coursera specific
+export const COURSERA_PLAYER_SELECTOR = "[data-testid='playerContainer']"
+export const COURSERA_ACTIVE_PLAYER_ATTRIBUTE = "data-read-frog-coursera-player"
+export const COURSERA_ACTIVE_PLAYER_SELECTOR = `[${COURSERA_ACTIVE_PLAYER_ATTRIBUTE}]`
+export const COURSERA_ACTIVE_VIDEO_SELECTOR = `${COURSERA_ACTIVE_PLAYER_SELECTOR} video`
+// How long subtitles stay with a player that has lost its <video>: Coursera takes one out only to
+// put in the next, so one gone for longer than two polls is gone for good.
+export const COURSERA_VIDEO_SWAP_GRACE_MS = 2 * PLAYER_WATCH_POLL_INTERVAL_MS
+// The player holds this attribute while its controls show; the bar itself only fades out.
+export const COURSERA_CONTROLS_VISIBLE_ATTRIBUTE = "data-controls-visible"
+export const COURSERA_CONTROL_BAR_SELECTOR = "[data-testid='video-control-bar']"
+export const COURSERA_SETTINGS_BUTTON_SELECTOR = "[data-testid='videoSettingsMenuButton']"
+
 // Udemy specific
 export const UDEMY_PLAYER_SELECTOR = "[data-purpose='shaka-video-player']"
 export const UDEMY_CONTROLS_SELECTOR = "[data-purpose='video-controls']"
@@ -169,26 +188,38 @@ export const UDEMY_INACTIVE_CONTROLS_SELECTOR = `[class*='--user-inactive--']:ha
 export const UDEMY_NATIVE_SUBTITLES_SELECTOR = "[id$='-captions-display-container']"
 
 // Bilibili specific
-export const BILIBILI_PLAYER_SELECTOR = ".bpx-player-container"
+// The recommendations play muted previews in bpx players of their own; a selector the whole page
+// is searched with leaves those out, or it can find a preview before the video being watched.
+const OUTSIDE_BILIBILI_PREVIEWS = ":not(.v-recommend-inline-player *)"
+export const BILIBILI_PLAYER_SELECTOR = `.bpx-player-container${OUTSIDE_BILIBILI_PREVIEWS}`
 // The video and its controls, without the danmaku bar the player container also holds below them.
-export const BILIBILI_VIDEO_AREA_SELECTOR = ".bpx-player-video-area"
+export const BILIBILI_VIDEO_AREA_SELECTOR = `.bpx-player-video-area${OUTSIDE_BILIBILI_PREVIEWS}`
 export const BILIBILI_CONTROLS_SELECTOR = ".bpx-player-control-wrap"
-export const BILIBILI_CONTROLS_BAR_SELECTOR = ".bpx-player-control-bottom-right"
+export const BILIBILI_CONTROLS_BAR_SELECTOR = `.bpx-player-control-bottom-right${OUTSIDE_BILIBILI_PREVIEWS}`
 // The player's own buttons, which sit at the top of a taller controls row.
 export const BILIBILI_CONTROL_BUTTON_HEIGHT = 22
-export const BILIBILI_NATIVE_SUBTITLES_SELECTOR = ".bpx-player-subtitle-wrap"
+export const BILIBILI_NATIVE_SUBTITLES_SELECTOR = `.bpx-player-subtitle-wrap${OUTSIDE_BILIBILI_PREVIEWS}`
 // The player's own signed request; an unsigned one answers with another video's subtitles.
 export const BILIBILI_PLAYER_INFO_URL_PATTERN =
   /^(?:https:)?\/\/api\.bilibili\.com\/x\/player\/wbi\/v2\?/
 export const BILIBILI_SUBTITLES_REQUEST_TYPE = "READ_FROG_BILIBILI_SUBTITLES"
 export const BILIBILI_SUBTITLES_RESPONSE_TYPE = "READ_FROG_BILIBILI_SUBTITLES_DONE"
+export const BILIBILI_PLAYING_PART_REQUEST_TYPE = "READ_FROG_BILIBILI_PLAYING_PART"
+export const BILIBILI_PLAYING_PART_RESPONSE_TYPE = "READ_FROG_BILIBILI_PLAYING_PART_DONE"
 // The page script waits this long for the player to reach the part and report its subtitle list.
 export const BILIBILI_PAGE_WAIT_TIMEOUT_MS = 5000
 // A page script injected after the player asked repeats the player's request once, within this.
 export const BILIBILI_PLAYER_INFO_REFETCH_TIMEOUT_MS = 3000
-// Outwaits the page's wait and its one repeated request, with room for a throttled background tab.
+// Room for the page script's answer to arrive in a throttled background tab.
+const BILIBILI_THROTTLED_TAB_MARGIN_MS = 2000
+// Outwaits the page's wait and its one repeated request.
 export const BILIBILI_POST_MESSAGE_TIMEOUT_MS =
-  BILIBILI_PAGE_WAIT_TIMEOUT_MS + BILIBILI_PLAYER_INFO_REFETCH_TIMEOUT_MS + 2000
+  BILIBILI_PAGE_WAIT_TIMEOUT_MS +
+  BILIBILI_PLAYER_INFO_REFETCH_TIMEOUT_MS +
+  BILIBILI_THROTTLED_TAB_MARGIN_MS
+// Outwaits the page's wait for the player to reach the part.
+export const BILIBILI_PLAYING_PART_TIMEOUT_MS =
+  BILIBILI_PAGE_WAIT_TIMEOUT_MS + BILIBILI_THROTTLED_TAB_MARGIN_MS
 export const BILIBILI_PAGE_POLL_INTERVAL_MS = 100
 
 // YouTube player wait constants
@@ -222,7 +253,9 @@ export const DEFAULT_BACKGROUND_OPACITY = 75
 export const DEFAULT_FONT_FAMILY = "system" as const
 export const DEFAULT_SUBTITLE_COLOR = "#FFFFFF"
 export const DEFAULT_DISPLAY_MODE = "bilingual" as const
-export const DEFAULT_TRANSLATION_POSITION = "above" as const
+// The original on top, where people select a word or click one to look it up. Installs from
+// before this default kept "above": no migration moves them.
+export const DEFAULT_TRANSLATION_POSITION = "below" as const
 export const DEFAULT_CONTROLS_HEIGHT = 60
 export const MAX_CONTROLS_HEIGHT_RATIO = 0.25
 export const DEFAULT_SUBTITLE_POSITION = { percent: 10, anchor: "bottom" } as const
@@ -289,4 +322,5 @@ export const SUBTITLES_PLATFORM_NAMES = {
   udemy: "Udemy",
   edx: "edX",
   primevideo: "Prime Video",
+  coursera: "Coursera",
 } as const satisfies Record<SubtitlesPlatform, string>

@@ -251,6 +251,32 @@ describe("background analytics", () => {
     })
   })
 
+  it("keeps the language a reading was in and how it was chosen, and drops values it doesn't know", async () => {
+    storageGetItemMock
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce("install-123")
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce("install-123")
+
+    await createAnalytics().captureFeatureUsedEventInBackground({
+      ...TTS_EVENT,
+      language_source: "picked",
+      speech_language: "nl",
+    })
+    expect(posthogCaptureMock).toHaveBeenLastCalledWith("feature_used", {
+      ...TTS_EVENT,
+      language_source: "picked",
+      speech_language: "nl",
+    })
+
+    await createAnalytics().captureFeatureUsedEventInBackground({
+      ...TTS_EVENT,
+      language_source: "guessed",
+      speech_language: "klingon",
+    } as unknown as FeatureUsedEventProperties)
+    expect(posthogCaptureMock).toHaveBeenLastCalledWith("feature_used", TTS_EVENT)
+  })
+
   it("adds the sender tab's hostname and the char count to text feature events", async () => {
     storageGetItemMock.mockResolvedValueOnce(true).mockResolvedValueOnce("install-123")
 
@@ -306,6 +332,34 @@ describe("background analytics", () => {
     })
   })
 
+  it("reports a Chat turn with what it took and the site it was about", async () => {
+    storageGetItemMock.mockResolvedValueOnce(true).mockResolvedValueOnce("install-123")
+    const event = {
+      feature: "chat",
+      surface: "side_panel",
+      outcome: "success",
+      latency_ms: 4200,
+      provider: "read-frog-built-in-ai",
+      backend_kind: "llm",
+      built_in_ai_model: "claude-haiku-5-5",
+      step_count: 3,
+      tool_call_count: 2,
+    } as const
+
+    const { captureFeatureUsedEventInBackground } = createAnalytics()
+    await captureFeatureUsedEventInBackground(event, { id: 42, url: "https://example.com/post" })
+    await captureFeatureUsedEventInBackground(
+      { ...event, step_count: "many" } as unknown as typeof event,
+      { id: 42, url: "https://example.com/post" },
+    )
+
+    expect(posthogCaptureMock).toHaveBeenCalledTimes(1)
+    expect(posthogCaptureMock).toHaveBeenCalledWith("feature_used", {
+      ...event,
+      site_domain: "example.com",
+    })
+  })
+
   it("reports no site domain for non-web tabs", async () => {
     storageGetItemMock.mockResolvedValueOnce(true).mockResolvedValueOnce("install-123")
 
@@ -346,29 +400,33 @@ describe("background analytics", () => {
     })
   })
 
-  it("reads the ISO 639-3 codes an older content script reports as tags", async () => {
-    storageGetItemMock.mockResolvedValueOnce(true).mockResolvedValueOnce("install-123")
+  it("takes languages only as tags, not as the ISO 639-3 codes builds before tags reported", async () => {
+    storageGetItemMock.mockImplementation(async (key) =>
+      key.endsWith("analyticsInstallId") ? "install-123" : true,
+    )
 
     const { captureFeatureUsedEventInBackground } = createAnalytics()
-    await captureFeatureUsedEventInBackground({
+    const pageEvent = {
       feature: "page_translation",
       surface: "popup",
       outcome: "success",
       latency_ms: 100,
       ...PAGE_EVENT_FIELDS,
+    }
+    await captureFeatureUsedEventInBackground({
+      ...pageEvent,
       target_language: "zh-Hans",
       source_language: "jpn",
     } as unknown as FeatureUsedEventProperties)
+    await captureFeatureUsedEventInBackground({
+      ...pageEvent,
+      target_language: "cmn",
+    } as unknown as FeatureUsedEventProperties)
 
-    expect(posthogCaptureMock).toHaveBeenCalledWith("feature_used", {
-      feature: "page_translation",
-      surface: "popup",
-      outcome: "success",
-      latency_ms: 100,
-      ...PAGE_EVENT_FIELDS,
-      target_language: "zh-Hans",
-      source_language: "ja",
-    })
+    // The source is left out, and an event without a target is dropped.
+    const { source_language: _source, ...withoutSource } = pageEvent
+    expect(posthogCaptureMock).toHaveBeenCalledTimes(1)
+    expect(posthogCaptureMock).toHaveBeenCalledWith("feature_used", withoutSource)
   })
 
   it("drops properties that the reported feature does not define", async () => {
@@ -599,6 +657,47 @@ describe("background analytics", () => {
     expect(posthogCaptureMock).toHaveBeenNthCalledWith(3, "feature_used", rateLimited)
   })
 
+  // A turn's event names the site it was about, so one event a turn would
+  // send a hostname for every question. Kept to a day's first turn, a quota
+  // used up later that day would never show.
+  it("records each Chat outcome and failure reason once a day", async () => {
+    mockEnabledAnalyticsStorage()
+    const { cache } = createMemoryFeatureUsageCache()
+    const { captureFeatureUsedEventInBackground } = createAnalytics({
+      featureUsageCache: cache,
+    })
+    const turn = {
+      feature: "chat" as const,
+      surface: "side_panel" as const,
+      latency_ms: 4200,
+      provider: "read-frog-built-in-ai" as const,
+      backend_kind: "llm" as const,
+      built_in_ai_model: "gpt-6-luna",
+      step_count: 2,
+      tool_call_count: 1,
+    }
+    const quotaUsedUp = {
+      ...turn,
+      outcome: "failure" as const,
+      failure_reason: "quota_exceeded" as const,
+    }
+    const offline = { ...quotaUsedUp, failure_reason: "network" as const }
+
+    await captureFeatureUsedEventInBackground({ ...turn, outcome: "success" })
+    await captureFeatureUsedEventInBackground({ ...turn, outcome: "success", step_count: 5 })
+    await captureFeatureUsedEventInBackground(quotaUsedUp)
+    await captureFeatureUsedEventInBackground(quotaUsedUp)
+    await captureFeatureUsedEventInBackground(offline)
+
+    expect(posthogCaptureMock).toHaveBeenCalledTimes(3)
+    expect(posthogCaptureMock).toHaveBeenNthCalledWith(1, "feature_used", {
+      ...turn,
+      outcome: "success",
+    })
+    expect(posthogCaptureMock).toHaveBeenNthCalledWith(2, "feature_used", quotaUsedUp)
+    expect(posthogCaptureMock).toHaveBeenNthCalledWith(3, "feature_used", offline)
+  })
+
   it("keeps a failure reason only on failures and only when it is a known reason", async () => {
     mockEnabledAnalyticsStorage()
     const { captureFeatureUsedEventInBackground } = createAnalytics()
@@ -646,9 +745,11 @@ describe("background analytics", () => {
       action_id: "save_requested" as const,
       save_source: "note_suggestion" as const,
       note_count: 2,
+      edited_note_count: 1,
     }
+    const { edited_note_count: _editedNoteCount, ...requestedWithoutEdits } = requested
     const completed = {
-      ...requested,
+      ...requestedWithoutEdits,
       outcome: "failure" as const,
       latency_ms: 900,
       action_id: "save_completed" as const,
@@ -664,6 +765,12 @@ describe("background analytics", () => {
     await captureFeatureUsedEventInBackground({ ...requested, action_id: "save_maybe" as never })
     await captureFeatureUsedEventInBackground({ ...requested, surface: "video_subtitles" })
     await captureFeatureUsedEventInBackground({ ...requested, surface: "popup" as never })
+    // More notes edited than saved, or none counted at all, is not a real save.
+    await captureFeatureUsedEventInBackground({ ...requested, edited_note_count: 3 })
+    await captureFeatureUsedEventInBackground({ ...requested, edited_note_count: -1 })
+    await captureFeatureUsedEventInBackground({
+      ...requestedWithoutEdits,
+    } as unknown as typeof requested)
 
     expect(posthogCaptureMock).toHaveBeenCalledTimes(3)
     expect(posthogCaptureMock).toHaveBeenNthCalledWith(1, "feature_used", requested)
@@ -877,6 +984,168 @@ describe("background analytics", () => {
     expect(cache.getLastReportedDay).not.toHaveBeenCalled()
   })
 
+  it("records every side panel tool opened and Start review, and Chat's review summary once a day", async () => {
+    const stored = new Map<string, unknown>([
+      ["local:analyticsEnabled", true],
+      ["local:analyticsInstallId", "install-123"],
+    ])
+    storageGetItemMock.mockImplementation(async (key: string) => stored.get(key))
+    storageSetItemMock.mockImplementation(async (key: string, value: unknown) => {
+      stored.set(key, value)
+    })
+    let now = new Date("2026-12-17T03:00:00.000Z")
+    const { captureSidePanelEventInBackground } = createAnalytics({ getCurrentDate: () => now })
+
+    const opened = {
+      event: "side_panel_tool_opened",
+      properties: { tool: "review", via: "rail", due_count: 32 },
+    } as const
+    const clicked = {
+      event: "review_start_clicked",
+      properties: { surface: "chat_summary", due_count: 32 },
+    } as const
+    const shown = { event: "chat_review_summary_shown", properties: { due_count: 32 } } as const
+    await captureSidePanelEventInBackground(opened)
+    await captureSidePanelEventInBackground(opened)
+    await captureSidePanelEventInBackground(shown)
+    await captureSidePanelEventInBackground(shown)
+    await captureSidePanelEventInBackground(clicked)
+    now = new Date("2026-12-18T03:00:00.000Z")
+    await captureSidePanelEventInBackground(shown)
+
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["side_panel_tool_opened", opened.properties],
+      ["side_panel_tool_opened", opened.properties],
+      ["chat_review_summary_shown", shown.properties],
+      ["review_start_clicked", clicked.properties],
+      ["chat_review_summary_shown", shown.properties],
+    ])
+  })
+
+  it("counts Chat's review summary once when two panels report it at the same moment", async () => {
+    const stored = new Map<string, unknown>([
+      ["local:analyticsEnabled", true],
+      ["local:analyticsInstallId", "install-123"],
+    ])
+    storageGetItemMock.mockImplementation(async (key: string) => stored.get(key))
+    storageSetItemMock.mockImplementation(async (key: string, value: unknown) => {
+      stored.set(key, value)
+    })
+    const { captureSidePanelEventInBackground } = createAnalytics({
+      getCurrentDate: () => new Date("2026-12-17T03:00:00.000Z"),
+    })
+    const shown = { event: "chat_review_summary_shown", properties: { due_count: 32 } } as const
+
+    await Promise.all([
+      captureSidePanelEventInBackground(shown),
+      captureSidePanelEventInBackground(shown),
+    ])
+
+    expect(posthogCaptureMock).toHaveBeenCalledExactlyOnceWith(
+      "chat_review_summary_shown",
+      shown.properties,
+    )
+  })
+
+  it("drops a malformed side panel event, and a cards-due count on a tool other than Review", async () => {
+    mockEnabledAnalyticsStorage()
+    const { captureSidePanelEventInBackground } = createAnalytics()
+
+    await captureSidePanelEventInBackground({
+      event: "side_panel_tool_opened",
+      properties: { tool: "chat", via: "rail", due_count: 3 },
+    })
+    await captureSidePanelEventInBackground({
+      event: "review_start_clicked",
+      properties: { surface: "popup", due_count: 3 },
+    } as never)
+    await captureSidePanelEventInBackground({
+      event: "chat_review_summary_shown",
+      properties: { due_count: -1 },
+    })
+    await captureSidePanelEventInBackground({
+      event: "side_panel_tool_opened",
+      properties: { tool: "translate", via: "shortcut", page_url: "https://example.com" },
+    } as never)
+
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["side_panel_tool_opened", { tool: "translate", via: "shortcut" }],
+    ])
+  })
+
+  it("records a question asked under a selection card, with the action's id only for an action", async () => {
+    mockEnabledAnalyticsStorage()
+    const { captureSidePanelEventInBackground } = createAnalytics()
+
+    await captureSidePanelEventInBackground({
+      event: "chat_follow_up_sent",
+      properties: { card: "action", action_id: "default-dictionary", shown: true },
+    })
+    await captureSidePanelEventInBackground({
+      event: "chat_follow_up_sent",
+      properties: { card: "translation", shown: false },
+    })
+    await captureSidePanelEventInBackground({
+      event: "chat_follow_up_sent",
+      properties: { card: "action", shown: true },
+    })
+    await captureSidePanelEventInBackground({
+      event: "chat_follow_up_sent",
+      properties: { card: "translation", action_id: "x", shown: true },
+    })
+    await captureSidePanelEventInBackground({
+      event: "chat_follow_up_sent",
+      properties: { card: "subtitle", shown: true },
+    } as never)
+
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["chat_follow_up_sent", { card: "action", action_id: "default-dictionary", shown: true }],
+      ["chat_follow_up_sent", { card: "translation", shown: false }],
+    ])
+  })
+
+  it("sends Chat opened from annotation mode with the number of highlights, and drops a malformed one", async () => {
+    mockEnabledAnalyticsStorage()
+    const { captureSidePanelEventInBackground } = createAnalytics()
+
+    await captureSidePanelEventInBackground({
+      event: "chat_highlights_opened",
+      properties: { count: 6, shown: true },
+    })
+    await captureSidePanelEventInBackground({
+      event: "chat_highlights_opened",
+      properties: { count: 2, shown: false, words: ["aplomb"] },
+    } as never)
+    await captureSidePanelEventInBackground({
+      event: "chat_highlights_opened",
+      properties: { count: -1, shown: true },
+    })
+    await captureSidePanelEventInBackground({
+      event: "chat_highlights_opened",
+      properties: { count: 3 },
+    } as never)
+
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["chat_highlights_opened", { count: 6, shown: true }],
+      ["chat_highlights_opened", { count: 2, shown: false }],
+    ])
+  })
+
+  it("sends no side panel event with analytics off", async () => {
+    storageGetItemMock.mockImplementation(async (key: string) =>
+      key === "local:analyticsEnabled" ? false : undefined,
+    )
+    const { captureSidePanelEventInBackground } = createAnalytics()
+
+    await captureSidePanelEventInBackground({
+      event: "chat_review_summary_shown",
+      properties: { due_count: 1 },
+    })
+
+    expect(posthogCaptureMock).not.toHaveBeenCalled()
+    expect(storageSetItemMock).not.toHaveBeenCalled()
+  })
+
   it("drops a malformed Built-in AI prompt event and any property it does not define", async () => {
     mockEnabledAnalyticsStorage()
     const { captureBuiltInAiPromptEventInBackground } = createAnalytics()
@@ -923,6 +1192,71 @@ describe("background analytics", () => {
     expect(loggerWarnMock).toHaveBeenCalledWith("Dropped an incomplete Built-in AI prompt event")
   })
 
+  it("keeps the quota-wall experiment's variant, and drops an event with one it doesn't know", async () => {
+    mockEnabledAnalyticsStorage()
+    const { captureBuiltInAiPromptEventInBackground } = createAnalytics()
+
+    const shown = {
+      event: "built_in_ai_prompt_shown",
+      properties: {
+        feature: "page_translation",
+        kind: "upgrade",
+        presentation: "dialog",
+        trigger: "auto",
+        variant: "checkout",
+      },
+    } as const
+    const action = {
+      event: "built_in_ai_prompt_action",
+      properties: { ...shown.properties, variant: "upgrade_first", action: "upgrade" },
+    } as const
+    await captureBuiltInAiPromptEventInBackground(shown)
+    await captureBuiltInAiPromptEventInBackground(action)
+    await captureBuiltInAiPromptEventInBackground({
+      event: "built_in_ai_prompt_shown",
+      properties: { ...shown.properties, variant: "price_on_button" },
+    } as never)
+
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["built_in_ai_prompt_shown", shown.properties],
+      ["built_in_ai_prompt_action", action.properties],
+    ])
+    expect(loggerWarnMock).toHaveBeenCalledWith("Dropped an incomplete Built-in AI prompt event")
+  })
+
+  it("keeps a prompt's credit pack flag and its purchase, and leaves off a flag that isn't true", async () => {
+    mockEnabledAnalyticsStorage()
+    const { captureBuiltInAiPromptEventInBackground } = createAnalytics()
+
+    const shown = {
+      event: "built_in_ai_prompt_shown",
+      properties: {
+        feature: "page_translation",
+        kind: "upgrade",
+        presentation: "dialog",
+        trigger: "user",
+        credit_pack: true,
+      },
+    } as const
+    const action = {
+      event: "built_in_ai_prompt_action",
+      properties: { ...shown.properties, action: "buy_credit_pack" },
+    } as const
+    await captureBuiltInAiPromptEventInBackground(shown)
+    await captureBuiltInAiPromptEventInBackground(action)
+    await captureBuiltInAiPromptEventInBackground({
+      event: "built_in_ai_prompt_shown",
+      properties: { ...shown.properties, credit_pack: "yes" },
+    } as never)
+
+    const { credit_pack: _, ...withoutFlag } = shown.properties
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["built_in_ai_prompt_shown", shown.properties],
+      ["built_in_ai_prompt_action", action.properties],
+      ["built_in_ai_prompt_shown", withoutFlag],
+    ])
+  })
+
   it("does not record Built-in AI prompts when analytics is disabled", async () => {
     storageGetItemMock.mockResolvedValue(false)
 
@@ -937,6 +1271,45 @@ describe("background analytics", () => {
         action: "dismissed",
       },
     })
+
+    expect(posthogInitMock).not.toHaveBeenCalled()
+    expect(posthogCaptureMock).not.toHaveBeenCalled()
+  })
+
+  it("records every site intro event with the sender tab's site, unthrottled", async () => {
+    mockEnabledAnalyticsStorage()
+    const { cache } = createMemoryFeatureUsageCache()
+    const { captureSiteIntroEventInBackground } = createAnalytics({ featureUsageCache: cache })
+    const tab = { id: 7, url: "https://arxiv.org/abs/1706.03762?context=cs" }
+
+    const properties = { intro_id: "paper", show_count: 1 } as const
+    await captureSiteIntroEventInBackground({ event: "site_intro_shown", properties }, tab)
+    await captureSiteIntroEventInBackground(
+      { event: "site_intro_dismissed", properties: { ...properties, method: "never" } },
+      tab,
+    )
+    // A tab without an http(s) page adds no site.
+    await captureSiteIntroEventInBackground({ event: "site_intro_clicked", properties })
+
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["site_intro_shown", { intro_id: "paper", show_count: 1, site_domain: "arxiv.org" }],
+      [
+        "site_intro_dismissed",
+        { intro_id: "paper", show_count: 1, method: "never", site_domain: "arxiv.org" },
+      ],
+      ["site_intro_clicked", { intro_id: "paper", show_count: 1 }],
+    ])
+    expect(cache.getLastReportedDay).not.toHaveBeenCalled()
+  })
+
+  it("does not record site intro events when analytics is disabled", async () => {
+    storageGetItemMock.mockResolvedValue(false)
+
+    const { captureSiteIntroEventInBackground } = createAnalytics()
+    await captureSiteIntroEventInBackground(
+      { event: "site_intro_shown", properties: { intro_id: "mcp", show_count: 2 } },
+      { id: 1, url: "https://chatgpt.com/" },
+    )
 
     expect(posthogInitMock).not.toHaveBeenCalled()
     expect(posthogCaptureMock).not.toHaveBeenCalled()

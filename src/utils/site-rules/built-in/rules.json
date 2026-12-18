@@ -150,21 +150,24 @@
     ],
     "includeSelectors": [
       "[data-testid='tweetText']",
-      "[style*='-webkit-line-clamp']",
+      "[style*='-webkit-line-clamp']:not([data-testid=socialContext])",
       ".tweet-text",
       "[data-testid='tweet'] [class='css-175oi2r r-13awgt0 r-eqz5dr r-iphfwy r-3o4zer r-ttdzmv']",
-      "[data-testid='tweet'] .css-175oi2r span",
+      "[data-testid='article-cover-image'] + div [dir=auto]",
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div[dir=ltr]",
+      "[data-testid='cardPoll'] [role=radio] div[dir=ltr]",
       ".js-quoted-tweet-text",
       "[data-testid='card.layoutSmall.detail'] > div:nth-child(2)",
       "[data-testid='developerBuiltCardContainer'] > div:nth-child(2)",
       "[data-testid='card.layoutLarge.detail'] > div:nth-child(2)",
-      "[data-testid='cellInnerDiv'] div[data-testid='UserCell'] > div> div:nth-child(2)",
+      "[data-testid='UserCell'] > div > div:nth-child(2) > [dir=auto]",
       "[data-testid='UserDescription']",
       "[data-testid='HoverCard'] div[dir=auto]",
       "[data-testid='HoverCard'] span[dir=auto]",
       "[data-testid='HoverCard'] [role='dialog'] div[dir=ltr]",
       "[data-testid='birdwatch-pivot'] div[dir=ltr]",
-      "[data-testid='twitterArticleReadView']",
+      "[data-testid='twitter-article-title']",
+      "[data-testid='twitterArticleRichTextView']",
       "[aria-label='Grok']",
       "[role=dialog]",
       "[class='css-175oi2r r-1awozwy r-13awgt0 r-1rnoaur r-13qz1uu']",
@@ -211,6 +214,7 @@
       "[data-testid=videoComponent]",
       "[dir=auto].whitespace-pre-wrap > button",
       ".x-article-code",
+      "[data-testid='markdown-code-block']",
       "[data-article-part='body'] article .x-middot-group",
       "[data-article-part='body'] article [data-engagement-action]"
     ],
@@ -231,7 +235,9 @@
       "[role=dialog] [style*='webkit-line-clamp'] {-webkit-line-clamp: unset!important;}",
       ".r-h9hxbl{width:unset;}",
       "[aria-label=Grok] [data-testid=ScrollSnap-SwipeableList] [role=presentation] > div > div { max-height: unset !important; }",
-      "main [dir=auto].whitespace-pre-wrap[class*='line-clamp-']:has(.read-frog-translated-content-wrapper) {-webkit-line-clamp: unset!important;}"
+      "main [dir=auto].whitespace-pre-wrap[class*='line-clamp-']:has(.read-frog-translated-content-wrapper) {-webkit-line-clamp: unset!important;}",
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div[dir=ltr]:has(.read-frog-translated-content-wrapper) {white-space: normal!important;}",
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div:has(> div[dir=ltr] .read-frog-translated-content-wrapper) {height: auto!important;}"
     ]
   },
   {
@@ -2479,7 +2485,8 @@
     "excludeSelectors.add": [
       ".bpx-player-subtitle-panel-text",
       ".bili-video-card__info--author, .bili-video-card__info--date",
-      "#pictures,#note,#info,#footer,#expander-footer,.playinfo,.upname,#bilibili-player"
+      "#pictures,#note,#info,#footer,#expander-footer,.playinfo,.upname,#bilibili-player",
+      "#content > i#top"
     ]
   },
   {
@@ -3410,7 +3417,7 @@
   },
   {
     "id": "xiaohongshu.com",
-    "matches": "www.xiaohongshu.com",
+    "matches": ["www.xiaohongshu.com", "www.rednote.com"],
     "injectedCss": "a.title { -webkit-line-clamp:3; }",
     "excludeSelectors.add": [
       ".author-wrapper",
@@ -4615,6 +4622,13 @@
     "description": "GameFAQs serves a text guide as an HTML page whose entire body is a run of <pre id=\"faqspan-N\"> blocks (about 50k characters each) under #faqtext. PRE is hard-blocked by default for authored code, and readfrog-plain-text-document only covers plain-text and markdown documents, so the guide was never walked while the page around it translated. Limited to guide pages, where a <pre> holds the author's prose; its blank lines then split it into one translation per paragraph",
     "matches": "gamefaqs.gamespot.com/*/faqs/*",
     "dontWalkTags.remove": ["PRE"]
+  },
+  {
+    "id": "bugzilla-comments",
+    "description": "Stock Bugzilla renders every comment on a bug page, the description included, as <pre class=\"bz_comment_text\">. PRE is hard-blocked by default for authored code, so the comments were never walked while the page around them translated. Matches show_bug.cgi on any host, at the root or under a path such as /bugzilla/, so every Bugzilla instance is covered without a host list; the query string is not part of the match. bugs.gentoo.org is listed as well because its page script rewrites the address of every bug page to the short /<id> form, and rules resolve against the current address. Only the comment <pre> is walked: every other <pre> (attachment and patch views, the user story on bugzilla.mozilla.org, code blocks in markdown comments) stays excluded. bugzilla.mozilla.org and bugs.webkit.org render comments as <div> and already translated",
+    "matches": ["*/show_bug.cgi", "*/*/show_bug.cgi", "bugs.gentoo.org"],
+    "dontWalkTags.remove": ["PRE"],
+    "excludeSelectors": ["pre:not(.bz_comment_text)"]
   },
   {
     "id": "readfrog-x-chat",

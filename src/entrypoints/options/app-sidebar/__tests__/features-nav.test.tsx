@@ -5,8 +5,9 @@ import { MemoryRouter } from "react-router"
 import { beforeAll, describe, expect, it } from "vitest"
 import { SidebarProvider } from "@/components/ui/base-ui/sidebar"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
-import { env } from "@/env"
-import { FeaturesNav } from "../features-nav"
+import { ReadAndTranslateNav } from "../read-and-translate-nav"
+import { SettingsNav } from "../settings-nav"
+import { ToolsNav } from "../tools-nav"
 
 beforeAll(() => {
   Object.defineProperty(window, "matchMedia", {
@@ -25,7 +26,9 @@ function renderNavigation() {
       <MemoryRouter initialEntries={["/page-translation"]}>
         <SidebarProvider>
           <TooltipProvider>
-            <FeaturesNav />
+            <ReadAndTranslateNav />
+            <ToolsNav />
+            <SettingsNav />
           </TooltipProvider>
         </SidebarProvider>
       </MemoryRouter>
@@ -53,15 +56,14 @@ describe("translation navigation", () => {
     expect(
       screen
         .getAllByRole("link")
-        .some((link) => link.getAttribute("href")?.includes("/pdf-translation")),
+        .some((link) => link.getAttribute("href")?.match(/file-translation|usage/)),
     ).toBe(false)
   })
 
-  it.skipIf(__PURE_BUILD__)("preserves the PDF service link in the official distribution", () => {
+  it.skipIf(__PURE_BUILD__)("retains the official file reader and usage links", () => {
     renderNavigation()
-    expect(screen.getByRole("link", { name: /options.tools.pdfTranslation/ })).toHaveAttribute(
-      "href",
-      `${env.WXT_WEBSITE_URL}/pdf-translation`,
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(
+      expect.arrayContaining(["/usage", "/file-translation"]),
     )
   })
 })

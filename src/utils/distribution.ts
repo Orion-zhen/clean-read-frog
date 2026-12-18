@@ -1,5 +1,6 @@
-import type { ProviderConfig } from "@/types/config/provider"
-import { API_PROVIDER_COMMERCIAL_POLICIES, isAPIProvider } from "@/types/config/provider"
+import type { ProviderConfig } from "@read-frog/providers"
+import { isAPIProvider } from "@read-frog/providers"
+import { API_PROVIDER_COMMERCIAL_POLICIES } from "./provider-policies"
 
 /**
  * The official distribution includes Read Frog's hosted services and commercial integrations.

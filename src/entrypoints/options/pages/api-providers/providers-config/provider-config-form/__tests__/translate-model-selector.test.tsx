@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { APIProviderConfig } from "@/types/config/provider"
+import type { APIProviderConfig } from "@read-frog/providers"
 import { useSelector } from "@tanstack/react-store"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { useEffect, useState } from "react"
@@ -16,9 +16,11 @@ vi.mock("#imports", () => ({
 
 vi.mock("../components/provider-options-recommendation-trigger", () => ({
   ProviderOptionsRecommendationTrigger: ({
+    provider,
     currentProviderOptions,
     onApply,
   }: {
+    provider: string
     currentProviderOptions?: Record<string, unknown>
     onApply: (options: Record<string, unknown>) => void
   }) => (
@@ -26,6 +28,7 @@ vi.mock("../components/provider-options-recommendation-trigger", () => ({
       <button type="button" onClick={() => onApply({ reasoningEffort: "minimal" })}>
         apply-recommendation
       </button>
+      <output aria-label="provider-prop">{provider}</output>
       <output aria-label="current-provider-options-prop">
         {JSON.stringify(currentProviderOptions ?? null)}
       </output>
@@ -41,9 +44,9 @@ const baseProviderConfig: APIProviderConfig = {
   enabled: true,
   provider: "openai",
   model: {
-    model: "gpt-5-mini",
+    model: "gpt-5.4-mini",
     isCustomModel: true,
-    customModel: "gpt-5-mini",
+    customModel: "gpt-5.4-mini",
   },
   providerOptions: undefined,
 }
@@ -109,6 +112,25 @@ function TranslateModelSelectorHarness({
 }
 
 describe("translateModelSelector", () => {
+  it("gives the recommendation trigger the provider type, so provider-scoped recommendations apply", () => {
+    render(
+      <TranslateModelSelectorHarness
+        initialConfig={{
+          ...baseProviderConfig,
+          name: "Alibaba",
+          provider: "alibaba",
+          model: {
+            model: "deepseek-v4-pro",
+            isCustomModel: true,
+            customModel: "deepseek-v4-pro",
+          },
+        }}
+      />,
+    )
+
+    expect(screen.getByLabelText("provider-prop")).toHaveTextContent("alibaba")
+  })
+
   it("keeps invalid form values while staging recommended provider options", async () => {
     render(<TranslateModelSelectorHarness />)
 

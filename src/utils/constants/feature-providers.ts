@@ -1,12 +1,12 @@
+import type { ProviderConfig } from "@read-frog/providers"
 import type { Config } from "@/types/config/config"
-import type { ProviderConfig } from "@/types/config/provider"
-import type { DistributionCapability } from "@/utils/distribution"
 import type { FeatureTag } from "@/utils/features"
-import { isLLMProvider, isTranslateProvider } from "@/types/config/provider"
+import { isLLMProvider, isTranslateProvider } from "@read-frog/providers"
+import { isDistributionCapabilityEnabled } from "@/utils/distribution"
 import { isShown } from "@/utils/features"
+import { isSidePanelEnabled } from "@/utils/side-panel"
 import { mergeWithArrayOverwrite } from "../atoms/config"
 import { getProviderConfigById } from "../config/helpers"
-import { isDistributionCapabilityEnabled } from "../distribution"
 
 export const FEATURE_KEYS = [
   "pageTranslation",
@@ -14,77 +14,92 @@ export const FEATURE_KEYS = [
   "selectionTranslation",
   "inputTranslation",
   "noteSuggestion",
+  "chat",
 ] as const
 
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
 
+export const AVAILABLE_FEATURE_KEYS = FEATURE_KEYS.filter(
+  (key) => key !== "noteSuggestion" || isDistributionCapabilityEnabled("noteSuggestion"),
+)
+
 export interface FeatureProviderDef {
+  fallbackKind: "translate" | "llm"
   getProviderId: (config: Config) => string
   configPath: readonly string[]
   isProvider: (provider: string) => boolean
-  fallbackKind: "translate" | "llm"
-  requiredCapabilities: readonly DistributionCapability[]
   /**
    * The simple mode feature the provider serves: its provider picker goes away while that
    * feature is off. Selection translation has none, because the toolbar's translate button,
    * word annotation and the context menu all translate with it.
    */
   feature?: FeatureTag
+  /**
+   * Whether the feature is there at all, where `feature` cannot say so: Chat is there only with
+   * a side panel, which a browser may lack and simple mode can turn off. One that is not has no
+   * provider picker anywhere.
+   */
+  isAvailable?: (config: Config) => boolean
 }
 
 export const FEATURE_PROVIDER_DEFS = {
   pageTranslation: {
     isProvider: isTranslateProvider,
+    fallbackKind: "translate",
     getProviderId: (c: Config) => c.pageTranslation.providerId,
     configPath: ["pageTranslation", "providerId"],
-    fallbackKind: "translate",
-    requiredCapabilities: [],
     feature: "pageTranslation",
   },
   videoSubtitles: {
     isProvider: isTranslateProvider,
+    fallbackKind: "translate",
     getProviderId: (c: Config) => c.videoSubtitles.providerId,
     configPath: ["videoSubtitles", "providerId"],
-    fallbackKind: "translate",
-    requiredCapabilities: [],
     feature: "videoSubtitles",
   },
   selectionTranslation: {
     isProvider: isTranslateProvider,
+    fallbackKind: "translate",
     getProviderId: (c: Config) => c.selectionToolbar.features.translate.providerId,
     configPath: ["selectionToolbar", "features", "translate", "providerId"],
-    fallbackKind: "translate",
-    requiredCapabilities: [],
   },
   inputTranslation: {
     isProvider: isTranslateProvider,
+    fallbackKind: "translate",
     getProviderId: (c: Config) => c.inputTranslation.providerId,
     configPath: ["inputTranslation", "providerId"],
-    fallbackKind: "translate",
-    requiredCapabilities: [],
     feature: "inputTranslation",
   },
   noteSuggestion: {
     isProvider: isLLMProvider,
+    fallbackKind: "llm",
     getProviderId: (c: Config) => c.selectionToolbar.noteSuggestion.providerId,
     configPath: ["selectionToolbar", "noteSuggestion", "providerId"],
-    fallbackKind: "llm",
-    requiredCapabilities: ["noteSuggestion"],
     feature: "selectionToolbar.translate.noteSuggestion",
+  },
+  chat: {
+    isProvider: isLLMProvider,
+    fallbackKind: "llm",
+    getProviderId: (c: Config) => c.chat.providerId,
+    configPath: ["chat", "providerId"],
+    // Chat lives in the side panel, which a browser may lack and simple mode can turn off.
+    isAvailable: isSidePanelEnabled,
   },
 } as const satisfies Record<FeatureKey, FeatureProviderDef>
 
-export function isFeatureAvailableInDistribution(featureKey: FeatureKey): boolean {
-  return FEATURE_PROVIDER_DEFS[featureKey].requiredCapabilities.every(
-    isDistributionCapabilityEnabled,
+/**
+ * The features this browser and config have, their `feature` switched on or not: the ones a
+ * provider can be assigned to.
+ */
+export function getAvailableFeatureKeys(config: Config): FeatureKey[] {
+  return AVAILABLE_FEATURE_KEYS.filter(
+    (key) => (FEATURE_PROVIDER_DEFS[key] as FeatureProviderDef).isAvailable?.(config) ?? true,
   )
 }
 
-export const AVAILABLE_FEATURE_KEYS = FEATURE_KEYS.filter(isFeatureAvailableInDistribution)
-
 /** The features whose provider pickers show: a feature that is off takes its picker with it. */
 export function getShownFeatureKeys(config: Config): FeatureKey[] {
-  return AVAILABLE_FEATURE_KEYS.filter((key) =>
+  return getAvailableFeatureKeys(config).filter((key) =>
     isShown(config, (FEATURE_PROVIDER_DEFS[key] as FeatureProviderDef).feature),
   )
 }
@@ -96,6 +111,7 @@ export const FEATURE_KEY_I18N_MAP = {
   selectionTranslation: "selectionTranslation",
   inputTranslation: "inputTranslation",
   noteSuggestion: "noteSuggestion",
+  chat: "chat",
 } as const satisfies Record<FeatureKey, string>
 
 export type FeatureLabelI18nKey =

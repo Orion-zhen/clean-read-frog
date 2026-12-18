@@ -7,6 +7,7 @@ import { escapeNoncharactersPlugin } from "./scripts/escape-noncharacters"
 import {
   assertHtmlAssetReferences,
   assertPureBuildOutput,
+  removePurePromotionMessages,
   createPureServiceBoundaryPlugin,
   createPureUnusedAssetPruner,
   PURE_EXCLUDED_ENTRYPOINTS,
@@ -46,6 +47,7 @@ export default defineConfig({
         "@read-frog/definitions": path.resolve(monorepoRoot, "packages/definitions/src"),
         "@read-frog/api-contract": path.resolve(monorepoRoot, "packages/api-contract/src"),
         "@read-frog/layout-engine": path.resolve(monorepoRoot, "packages/layout-engine/src"),
+        "@read-frog/providers": path.resolve(monorepoRoot, "packages/providers/src"),
       }
     : {},
   manifest: ({ mode, browser }) => ({
@@ -96,6 +98,12 @@ export default defineConfig({
         resources: [`${CONTENT_RUNTIME_NAME}.js`, `${CONTENT_RUNTIME_NAME}/*`],
         matches: ["*://*/*", "file:///*"],
       },
+      // The side panel's page as the page shows it, where the browser has no panel of its own
+      // to open (utils/in-page-panel.ts).
+      {
+        resources: ["in-page-panel.html"],
+        matches: ["*://*/*", "file:///*"],
+      },
     ],
     // Firefox-specific settings for MV3
     ...(browser === "firefox" && {
@@ -124,6 +132,7 @@ export default defineConfig({
     "build:done": async (wxt, output) => {
       if (!isPureBuild) return
       assertPureBuildOutput(output)
+      await removePurePromotionMessages(wxt.config.outDir)
       await assertHtmlAssetReferences(wxt.config.outDir)
     },
     "entrypoints:resolved": (_wxt, entrypoints) => {

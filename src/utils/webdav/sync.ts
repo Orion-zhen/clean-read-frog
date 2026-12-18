@@ -1,7 +1,7 @@
 import type { WebDavSettings } from "./settings"
 import type { Config } from "@/types/config/config"
 import type { SyncResult } from "@/utils/config-sync/types"
-import { createConfigSync } from "@/utils/config-sync/engine"
+import { createConfigSync } from "@/utils/config-sync/manual-engine"
 import { createWebDavClient } from "./client"
 import { parseWebDavSettings, webDavTargetId } from "./settings"
 import { getWebDavBaseline, parseRemoteConfig, saveWebDavBaseline } from "./storage"
