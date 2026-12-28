@@ -86,7 +86,15 @@ export type ProviderItem = ProviderInfo & { logo: (theme: Theme) => string }
 export const PROVIDER_ITEMS = Object.fromEntries(
   Object.entries(PROVIDER_INFO)
     .filter(([type]) => isProviderTypeAvailableInDistribution(type))
-    .map(([type, info]) => [type, { ...info, logo: PROVIDER_LOGOS[type as AllProviderTypes] }]),
+    .map(([type, info]) => [
+      type,
+      {
+        ...info,
+        // Jalapeno Cloud's sponsorship has ended; @read-frog/providers still marks it as a sponsor.
+        sponsor: type === "jalapenocloud" ? undefined : info.sponsor,
+        logo: PROVIDER_LOGOS[type as AllProviderTypes],
+      },
+    ]),
 ) as Record<AllProviderTypes, ProviderItem>
 
 /** Resolve a provider's default description in the active interface language. */
@@ -99,17 +107,16 @@ export function getDefaultProviderDescription(providerType: APIProviderTypes): s
 }
 
 /**
- * Build providers for a fresh config after i18n has initialized, so descriptions are
- * persisted in the same interface language as providers created from the options page.
+ * Official installs start with machine translators. Pure keeps the non-promoted API
+ * defaults for Chat and actions, which cannot fall back to Built-in AI.
  */
 export function buildDefaultProviderConfigList(): ProvidersConfig {
-  return structuredClone(DEFAULT_PROVIDER_CONFIG_LIST).map((providerConfig) => {
-    if (!isAPIProviderConfig(providerConfig)) {
-      return providerConfig
-    }
-
-    const description = getDefaultProviderDescription(providerConfig.provider)
-    return description ? { ...providerConfig, description } : providerConfig
+  const providers = structuredClone(DEFAULT_PROVIDER_CONFIG_LIST)
+  if (!__PURE_BUILD__) return providers.filter((provider) => !isAPIProviderConfig(provider))
+  return providers.map((provider) => {
+    if (!isAPIProviderConfig(provider)) return provider
+    const description = getDefaultProviderDescription(provider.provider)
+    return description ? { ...provider, description } : provider
   })
 }
 

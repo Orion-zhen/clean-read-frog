@@ -10,6 +10,7 @@ import { getBuiltInActions } from "@/utils/custom-actions"
 import { IS_PURE_BUILD } from "@/utils/distribution"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/providers/provider-registry"
 import { testSeries as v129TestSeries } from "./example/v129"
+import { testSeries as v157TestSeries } from "./example/v157"
 
 describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
   beforeEach(async () => {
@@ -29,6 +30,23 @@ describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
     }
     expect(config.selectionToolbar.noteSuggestion.enabled).toBe(false)
     expect(config.difficultWords.enabled).toBe(false)
+  })
+
+  it("upgrades 1.69 settings without restoring promotions or changing a custom model", async () => {
+    const config = await migrateConfig(
+      structuredClone(v157TestSeries["complex-config-from-v020"]!.config),
+      157,
+    )
+    expect(config.connectedApps.anki.connected).toBe(false)
+    expect(config.providersConfig.map((provider) => provider.provider)).not.toContain(
+      "jalapenocloud",
+    )
+    expect(config.providersConfig.find((provider) => provider.provider === "openai")).toMatchObject(
+      {
+        apiKey: "sk-custom-prompt-key",
+        model: { isCustomModel: true, customModel: "translate-gpt-custom" },
+      },
+    )
   })
 
   it("upgrades a v129 config without losing local credentials or enabling cloud features", async () => {
@@ -52,7 +70,6 @@ describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
   it("keeps saved preferences while replacing official-only services on startup", async () => {
     const saved = structuredClone(DEFAULT_CONFIG)
     saved.language.targetCode = "ja"
-    saved.betaExperience.toolkit = true
     saved.betaExperience.cloudSync = true
     saved.siteIntros.enabled = true
     saved.tts.useReadFrogVoice = true
@@ -75,6 +92,11 @@ describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
     saved.difficultWords.enabled = true
     saved.pageTranslation.enabled = false
     saved.selectionToolbar.builtInActions.dictionary.providerId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
+    saved.selectionToolbar.builtInActions.dictionary.maimemo = {
+      enabled: true,
+      notepadTitle: "Personal",
+    }
+    saved.selectionToolbar.builtInActions.dictionary.saveDestination = "maimemo"
     saved.selectionToolbar.builtInActions.dictionary.notebaseConnection = {
       notebaseId: "dictionary",
       notebaseNameSnapshot: "Dictionary",
@@ -106,7 +128,7 @@ describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
     expect(config.language.targetCode).toBe("ja")
     expect(config.pageTranslation.enabled).toBe(false)
     expect(config.builtInAi.models).toEqual({})
-    expect(config.betaExperience).toMatchObject({ toolkit: true, cloudSync: false })
+    expect(config.betaExperience).toMatchObject({ cloudSync: false })
     expect(config.siteIntros.enabled).toBe(false)
     expect(config.tts.useReadFrogVoice).toBe(false)
     expect(config.translationHub.noteSuggestion).toBe(false)
@@ -122,6 +144,8 @@ describe.skipIf(!IS_PURE_BUILD)("pure config lifecycle", () => {
     expect(enabledProviderIds).toContain(
       config.selectionToolbar.builtInActions.dictionary.providerId,
     )
+    expect(config.selectionToolbar.builtInActions.dictionary.maimemo).toBeUndefined()
+    expect(config.selectionToolbar.builtInActions.dictionary.saveDestination).toBeUndefined()
     expect(config.selectionToolbar.builtInActions.dictionary.notebaseConnection).toBeUndefined()
     expect(config.selectionToolbar.noteSuggestion.enabled).toBe(false)
     expect(config.difficultWords.enabled).toBe(false)

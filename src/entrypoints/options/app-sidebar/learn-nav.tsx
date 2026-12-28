@@ -10,8 +10,7 @@ import {
 import { configAtom } from "@/utils/atoms/config"
 import { isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
-import { DIFFICULT_WORDS_ROUTE, useIsDifficultWordsOpen } from "../pages/difficult-words/access"
-import { getRouteFeature } from "./nav-items"
+import { getPageTitleKey, getRouteFeature } from "./nav-items"
 import { isAt, NavLinkItem } from "./nav-link-item"
 
 /**
@@ -22,10 +21,8 @@ import { isAt, NavLinkItem } from "./nav-link-item"
 export function LearnNav() {
   const { pathname } = useLocation()
   const config = useAtomValue(configAtom)
-  // Simple mode can take it away, and while it is in testing an account it is closed to
-  // doesn't see it.
-  const showsDifficultWords =
-    useIsDifficultWordsOpen() && isShown(config, getRouteFeature(DIFFICULT_WORDS_ROUTE))
+  // Simple mode can take it away.
+  const showsDifficultWords = isShown(config, getRouteFeature("/difficult-words"))
 
   return (
     <SidebarGroup>
@@ -34,22 +31,22 @@ export function LearnNav() {
         <SidebarMenu>
           {showsDifficultWords && (
             <NavLinkItem
-              to={DIFFICULT_WORDS_ROUTE}
+              to="/difficult-words"
               icon={highlight}
-              label={i18n.t("options.difficultWords.title")}
-              isActive={isAt(pathname, DIFFICULT_WORDS_ROUTE)}
+              label={i18n.t(getPageTitleKey("/difficult-words"))}
+              isActive={isAt(pathname, "/difficult-words")}
             />
           )}
           <NavLinkItem
             to="/notebase"
             icon={notebook}
-            label={i18n.t("options.notebase.title")}
+            label={i18n.t(getPageTitleKey("/notebase"))}
             isActive={isAt(pathname, "/notebase")}
           />
           <NavLinkItem
             to="/mcp"
             icon={plugConnected}
-            label={i18n.t("options.mcp.title")}
+            label={i18n.t(getPageTitleKey("/mcp"))}
             isActive={isAt(pathname, "/mcp")}
           />
         </SidebarMenu>

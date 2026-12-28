@@ -29,6 +29,7 @@ import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
+import { buildCustomActionExecutionPlan } from "@/utils/custom-action-execution"
 import { findSelectionToolbarAction, patchSelectionToolbarAction } from "@/utils/custom-actions"
 import {
   applyNoteEdits,
@@ -43,9 +44,8 @@ import { customActionRequestAtom } from "./atoms"
 import { CustomActionContent } from "./custom-action-content"
 import { CustomActionToolButton } from "./custom-action-tool-button"
 import { EditNoteButton, NoteFieldsEditor } from "./note-fields-editor"
-import { SaveToNotebaseButton } from "./save-to-notebase-button"
+import { SaveNoteButton } from "./save-note-button"
 import {
-  buildCustomActionExecutionPlan,
   useCustomActionExecution,
   useCustomActionWebPageContext,
 } from "./use-custom-action-execution"
@@ -476,7 +476,7 @@ function Footer({
           {noteEditor.fields.length > 0 && (
             <EditNoteButton pressed={noteEditor.open} onPressedChange={noteEditor.setOpen} />
           )}
-          <SaveToNotebaseButton
+          <SaveNoteButton
             action={action}
             failed={!!error}
             isRunning={isRunning}

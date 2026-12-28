@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest"
 import { SEARCH_ITEMS } from "@/entrypoints/options/command-palette/search-items"
 import { getSidePanelTools } from "@/entrypoints/sidepanel/tools"
 import { chatSystemPrompt } from "@/utils/chat/system-prompt"
+import { createConfigSyncState, isConfigSyncActiveIn } from "@/utils/config-sync/state"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { AVAILABLE_FEATURE_KEYS, getShownFeatureKeys } from "@/utils/constants/feature-providers"
 import { API_PROVIDER_ITEMS, DEFAULT_PROVIDER_CONFIG_LIST } from "@/utils/constants/providers"
 import { IS_PURE_BUILD } from "@/utils/distribution"
 import { childrenOf, isFeatureOn } from "@/utils/features"
-import { CUSTOM_ACTION_NOTEBASE_SECTION_ID } from "@/utils/navigation"
+import { CUSTOM_ACTION_NOTEBASE_SECTION_ID, getConnectedAppCardId } from "@/utils/navigation"
 import { getSystemProviderIdsForCapability } from "@/utils/providers/provider-registry"
 
 describe.skipIf(IS_PURE_BUILD)("official distribution", () => {
@@ -53,10 +54,26 @@ describe.skipIf(!IS_PURE_BUILD)("pure distribution", () => {
     expect(prompt).not.toMatch(/web_search|signing in|Notebase/)
     expect(prompt).toContain("read_url")
   })
+  it("ignores a still-active official sync session after switching to Pure", () => {
+    expect(
+      isConfigSyncActiveIn({
+        ...createConfigSyncState(),
+        enabled: true,
+        accountId: "user",
+        session: { userId: "user", digest: null, account: null },
+      }),
+    ).toBe(false)
+  })
+
   it("does not offer cloud or analytics settings", () => {
     expect(AVAILABLE_FEATURE_KEYS).not.toContain("noteSuggestion")
     const sections = SEARCH_ITEMS.map((item) => item.sectionId)
+    expect(sections).toEqual(
+      expect.arrayContaining(["webdav-sync", "google-drive-sync", getConnectedAppCardId("anki")]),
+    )
     for (const section of [
+      "cloud-sync",
+      getConnectedAppCardId("maimemo"),
       "selection-toolbar-note-suggestion",
       "analytics",
       "beta-feature-cloudSync",

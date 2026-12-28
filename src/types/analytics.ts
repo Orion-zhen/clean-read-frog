@@ -1,5 +1,7 @@
+import type { VocabLang } from "@read-frog/api-contract"
 import type { LanguageTag, NoteSaveSurface } from "@read-frog/definitions"
 import type { AllProviderTypes } from "@read-frog/providers"
+import type { SaveDestination } from "@/types/config/connected-apps"
 import type { TranslationMode } from "@/types/config/translate"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
 
@@ -47,6 +49,8 @@ export const ANALYTICS_SURFACE = {
   ANNOTATION_MODE: "annotation_mode",
   /** A click on a word marked as difficult. */
   DIFFICULT_WORDS: "difficult_words",
+  /** A page of readfrog.app, with a button or marks of its own (utils/page-tools.ts). */
+  WEBSITE: "website",
 } as const
 
 export type AnalyticsSurface = (typeof ANALYTICS_SURFACE)[keyof typeof ANALYTICS_SURFACE]
@@ -73,6 +77,11 @@ export const ANALYTICS_FAILURE_REASONS = [
   "note_limit",
   "not_found",
   "validation",
+  // Video subtitles: the video's own caption track could not be loaded.
+  "no_subtitles",
+  "video_not_found",
+  "timeout",
+  "track_load_failed",
   // The user closed the save dialog without saving or logging in.
   "dismissed",
   "unknown",
@@ -121,6 +130,7 @@ export interface SurfaceByFeature {
     | "difficult_words"
     | "translation_hub"
     | "side_panel"
+    | "website"
   input_translation: "input_translation"
   translation_hub: "translation_hub" | "side_panel"
   video_subtitles: "video_subtitles" | "video_subtitles_auto" | "shortcut"
@@ -133,10 +143,10 @@ export interface SurfaceByFeature {
     | "side_panel"
     | "video_subtitles"
   note_suggestion: "selection_toolbar" | "translation_hub" | "side_panel"
-  note_save: "selection_toolbar" | "video_subtitles" | "translation_hub" | "side_panel"
+  note_save: "selection_toolbar" | "video_subtitles" | "translation_hub" | "side_panel" | "website"
   glossary: "page_translation" | "video_subtitles" | "selection_toolbar" | "input_translation"
-  word_annotation: "selection_toolbar" | "shortcut" | "annotation_mode"
-  difficult_words: "popup" | "floating_button" | "shortcut"
+  word_annotation: "selection_toolbar" | "shortcut" | "annotation_mode" | "website"
+  difficult_words: "popup" | "floating_button" | "shortcut" | "website"
   chat: "side_panel"
 }
 
@@ -173,6 +183,7 @@ export interface ObservedByFeature {
         note_count: number
         /** How many of the notes were edited before saving. */
         edited_note_count: number
+        destination: SaveDestination
       }
     | {
         action_id: "save_completed"
@@ -180,6 +191,12 @@ export interface ObservedByFeature {
         note_count: number
         path: NoteSavePath
         is_guide: boolean
+        destination: SaveDestination
+        /**
+         * Set for a save to an app that added no note but already had some; it
+         * refused any others.
+         */
+        duplicate?: true
       }
   glossary: { target_language: LanguageTag }
   word_annotation: { char_count: number; target_language: LanguageTag }
@@ -298,10 +315,17 @@ export type SidePanelAnalyticsTool = (typeof SIDE_PANEL_ANALYTICS_TOOLS)[number]
 
 /**
  * How a tool came up: its rail button, a keyboard shortcut that asked for it,
- * a question asked under a selection toolbar card, which Chat answers, or
- * annotation mode's Ask Chat, which opens Chat for the page's highlights.
+ * a question asked under a selection toolbar card, which Chat answers,
+ * annotation mode's Ask Chat, which opens Chat for the page's highlights, or a
+ * question a page of readfrog.app sent to Chat.
  */
-export const SIDE_PANEL_TOOL_OPEN_VIA = ["rail", "shortcut", "follow_up", "annotation"] as const
+export const SIDE_PANEL_TOOL_OPEN_VIA = [
+  "rail",
+  "shortcut",
+  "follow_up",
+  "annotation",
+  "website",
+] as const
 
 export type SidePanelToolOpenVia = (typeof SIDE_PANEL_TOOL_OPEN_VIA)[number]
 
@@ -347,9 +371,28 @@ export type SidePanelAnalyticsEvent =
     }
   | {
       /**
-       * Annotation mode's Ask Chat opened Chat for the page's highlights, `count` of them.
-       * `shown` as for a follow-up.
+       * Annotation mode's Ask Chat opened Chat for the page's highlights. `count` is the
+       * annotations drawn on it: a page of readfrog.app can have more for Chat. `shown` as for a
+       * follow-up.
        */
       event: "chat_highlights_opened"
       properties: { count: number; shown: boolean }
+    }
+
+/** How the level picker was closed unanswered: its ×, or marking switched off while it was up. */
+export const DIFFICULT_WORDS_LEVEL_DISMISS_METHODS = ["close", "scan_off"] as const
+
+export type DifficultWordsLevelDismissMethod =
+  (typeof DIFFICULT_WORDS_LEVEL_DISMISS_METHODS)[number]
+
+/**
+ * The difficult-words level picker's events, `lang` being the language asked. The level
+ * picked is not sent.
+ */
+export type DifficultWordsLevelEvent =
+  | { event: "difficult_words_level_shown"; properties: { lang: VocabLang } }
+  | { event: "difficult_words_level_picked"; properties: { lang: VocabLang } }
+  | {
+      event: "difficult_words_level_dismissed"
+      properties: { lang: VocabLang; method: DifficultWordsLevelDismissMethod }
     }

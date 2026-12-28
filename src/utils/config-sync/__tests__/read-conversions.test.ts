@@ -1,3 +1,4 @@
+import type { SyncJson } from "../format"
 import type { ConvertedRecord, ReadConversion } from "../read-conversions"
 import { describe, expect, it } from "vitest"
 import { deviceMigrationNames, READ_CONVERSIONS, readRecordData } from "../read-conversions"
@@ -45,7 +46,7 @@ describe("read conversions", () => {
     expect(record.data.model).toBe("old-model")
   })
 
-  it("shows a conversion of a record every device starts with the defaults under the cloud's values", () => {
+  it("shows a conversion of a default provider with the defaults under the cloud's values", () => {
     // The cloud keeps of a default provider only what differs from the
     // defaults: no type.
     const record = {
@@ -277,6 +278,170 @@ describe("the conversion v155 registers for the click on the frog", () => {
     expect(readRecordData(click("panel"), READ_CONVERSIONS, { asMigrated: true })).toEqual({
       value: "panel",
     })
+  })
+})
+
+describe("the conversion v158 registers for the models dropped from the lists", () => {
+  const fieldTimes = { model: "2026-12-17T00:00:00.000Z" }
+  const listed = (model: string) => ({ model, isCustomModel: false, customModel: null })
+
+  it("reads a default provider's removed model by the type its defaults give", () => {
+    const openrouter = {
+      kind: "provider",
+      id: "openrouter-default",
+      data: { model: listed("x-ai/grok-4-fast:free") },
+      fieldTimes,
+      defaults: { provider: "openrouter", model: listed("google/gemma-4-31b-it:free") },
+    }
+
+    expect(readRecordData(openrouter, READ_CONVERSIONS)).toEqual({
+      model: listed("google/gemma-4-31b-it:free"),
+    })
+  })
+
+  it("reads a typed removed model as its replacement on the list", () => {
+    const record = {
+      kind: "provider",
+      id: "togetherai-1",
+      data: {
+        provider: "togetherai",
+        model: { model: "Qwen/Qwen3.5-9B", isCustomModel: true, customModel: "qwen/qwen3.7-max " },
+      },
+      fieldTimes,
+    }
+
+    expect(readRecordData(record, READ_CONVERSIONS).model).toEqual(listed("Qwen/Qwen3.5-9B"))
+  })
+
+  // v149 moves Together's Qwen3.5 397B onto Qwen3.7 Max, which v158 moves in turn.
+  it("reads a model v149 moved onto Qwen3.7 Max through both conversions", () => {
+    const record = {
+      kind: "provider",
+      id: "togetherai-2",
+      data: { provider: "togetherai", model: listed("Qwen/Qwen3.5-397B-A17B") },
+      fieldTimes: { model: "2026-11-01T00:00:00.000Z" },
+    }
+
+    expect(readRecordData(record, READ_CONVERSIONS).model).toEqual(listed("Qwen/Qwen3.5-9B"))
+  })
+
+  it("leaves the same ids on providers that still serve them, and models still listed", () => {
+    const kept = [
+      { provider: "alibaba", model: listed("qwen3.7-max") },
+      { provider: "openai-compatible", model: listed("Qwen/Qwen3.7-Max") },
+      { provider: "togetherai", model: listed("deepseek-ai/DeepSeek-V4.1-Flash-1214") },
+      { provider: "openrouter", model: listed("deepseek/deepseek-v4.1-flash") },
+      {
+        provider: "openrouter",
+        model: { ...listed("openai/gpt-5.6-luna"), customModel: "x-ai/grok-4-fast:free" },
+      },
+    ]
+
+    for (const [index, data] of kept.entries()) {
+      const record = { kind: "provider", id: `kept-${index}`, data, fieldTimes }
+      expect(readRecordData(record, READ_CONVERSIONS)).toEqual(data)
+    }
+  })
+})
+
+describe("the conversion v160 registers for the models dropped from the lists", () => {
+  const fieldTimes = { model: "2026-12-24T00:00:00.000Z" }
+  const listed = (model: string) => ({ model, isCustomModel: false, customModel: null })
+
+  it("reads a default provider's removed model by the type its defaults give", () => {
+    const openai = {
+      kind: "provider",
+      id: "openai-default",
+      data: { model: listed("gpt-4o-mini") },
+      fieldTimes,
+      defaults: { provider: "openai", model: listed("gpt-6-luna") },
+    }
+
+    expect(readRecordData(openai, READ_CONVERSIONS)).toEqual({ model: listed("gpt-6-luna") })
+  })
+
+  it("reads a typed removed model as its replacement on the list", () => {
+    const record = {
+      kind: "provider",
+      id: "bedrock-1",
+      data: {
+        provider: "bedrock",
+        model: {
+          model: "us.amazon.nova-micro-v1:0",
+          isCustomModel: true,
+          customModel: "us.anthropic.claude-opus-4-1-20250805-v1:0 ",
+        },
+      },
+      fieldTimes,
+    }
+
+    expect(readRecordData(record, READ_CONVERSIONS).model).toEqual(
+      listed("us.anthropic.claude-opus-4-8"),
+    )
+  })
+
+  it("leaves the same ids on providers that still serve them, and models still listed", () => {
+    const kept = [
+      { provider: "azure", model: listed("gpt-4o") },
+      { provider: "deepinfra", model: listed("deepseek-ai/DeepSeek-R1") },
+      {
+        provider: "openai-compatible",
+        model: { model: "use-custom-model", isCustomModel: true, customModel: "gpt-4.1" },
+      },
+      { provider: "openai", model: listed("gpt-5.1") },
+      { provider: "openai", model: { ...listed("gpt-6-luna"), customModel: "gpt-4o" } },
+    ]
+
+    for (const [index, data] of kept.entries()) {
+      const record = { kind: "provider", id: `kept-${index}`, data, fieldTimes }
+      expect(readRecordData(record, READ_CONVERSIONS)).toEqual(data)
+    }
+  })
+})
+
+describe("the conversions v161 registers for Built-in AI's Claude Sonnet 5.5", () => {
+  const OLD = "read-frog-ai:claude-sonnet-5-5"
+  const NEW = "read-frog-ai:claude-sonnet-5-6"
+  // Written long after the migration, by a build from before it.
+  const later = "2027-06-01T00:00:00.000Z"
+
+  function readSetting(id: string, value: SyncJson) {
+    const record = { kind: "setting", id, data: { value }, fieldTimes: { value: later } }
+    return readRecordData(record, READ_CONVERSIONS).value
+  }
+
+  it("reads it as Claude Sonnet 5.6 in a setting and an action, whenever it was written", () => {
+    expect(readSetting("chat.providerId", OLD)).toBe(NEW)
+    for (const kind of ["ai_action", "builtin_action"]) {
+      const record = {
+        kind,
+        id: "default-dictionary",
+        data: { enabled: false, providerId: OLD },
+        fieldTimes: { providerId: later },
+      }
+      expect(readRecordData(record, READ_CONVERSIONS)).toEqual({ enabled: false, providerId: NEW })
+    }
+  })
+
+  it("reads the hub's list as the migration leaves it", () => {
+    const hub = "translationHub.selectedProviderIds"
+
+    expect(readSetting(hub, ["a", OLD, "b", NEW])).toEqual(["a", NEW, "b"])
+    expect(readSetting(hub, null)).toBeNull()
+  })
+
+  it("leaves other models, and the same model on the user's own provider", () => {
+    expect(readSetting("chat.providerId", "read-frog-ai:claude-haiku-5-5")).toBe(
+      "read-frog-ai:claude-haiku-5-5",
+    )
+    const model = { model: "claude-sonnet-5-5", isCustomModel: false, customModel: null }
+    const record = {
+      kind: "provider",
+      id: "anthropic-mine",
+      data: { provider: "anthropic", model },
+      fieldTimes: { model: later },
+    }
+    expect(readRecordData(record, READ_CONVERSIONS).model).toEqual(model)
   })
 })
 

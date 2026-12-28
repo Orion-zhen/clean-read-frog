@@ -52,6 +52,10 @@ const FORBIDDEN_SOURCE_MODULE_PATTERNS = [
   "/node_modules/posthog-js/",
   "/src/entrypoints/background/analytics.ts",
   "/src/entrypoints/background/analytics-feature-cache.ts",
+  "/src/utils/connected-apps/maimemo/client.ts",
+  "/src/entrypoints/content-runtime/selection/save-words/",
+  "/src/utils/notebase/linked-notebase.ts",
+  "/src/components/custom-action/notebase-toasts.ts",
   "/src/utils/auth/",
   "/src/utils/orpc/",
   "/src/utils/error-action.ts",
@@ -137,15 +141,19 @@ const PURE_GATEWAY_REPLACEMENTS = {
     export const ReviewDueLink = () => null;
     export const ReviewDueTab = () => null;
   `,
-  "/src/components/custom-action/save-to-notebase-button.tsx": `
-    export const SaveToNotebaseButton = () => null;
+  "/src/components/custom-action/use-save-to-notebase.ts": `
+    export const useSaveToNotebase = () => ({
+      isSaving: false, isAuthenticated: false, hasCurrentAccount: false,
+      save: async () => { throw new Error("Notebase is unavailable in the pure distribution"); },
+    });
   `,
   "/src/components/custom-action/save-to-notebase-dialog-host.tsx": `
     export const SaveToNotebaseDialogHost = () => null;
   `,
-  "/src/components/custom-action/notebase-limit-toast.ts": `
-    export const showNotebaseLimitExceededToast = () => {};
-  `,
+  "/src/entrypoints/content-runtime/selection/annotation/use-page-marks.ts": `export const usePageMarks = () => ({current: null});`,
+  "/src/entrypoints/content-runtime/selection/save-words/use-save-words.ts": `export const useSaveWords = () => {};`,
+  "/src/entrypoints/subtitles.content/ui/use-no-subtitles-offer.ts": `export const useNoSubtitlesOffer = () => ({kind: "none"});`,
+  "/src/utils/auth/session-status.ts": `export const getSessionStatus = () => "guest";`,
   "/src/components/badges/plan-badge.tsx": `
     export const PlanBadge = () => null;
   `,
@@ -160,7 +168,7 @@ const PURE_GATEWAY_REPLACEMENTS = {
   `,
   "/src/entrypoints/background/difficult-words.ts": `
     export const setupDifficultWordsHandlers = () => {};
-    export const clearDifficultWordsAccessCache = async () => {};
+    export const clearDifficultWordsSignedOut = async () => {};
     export const noteDifficultWordsAccount = async () => {};
   `,
   "/src/utils/auth/safari-session.ts": `
@@ -174,6 +182,7 @@ const PURE_GATEWAY_REPLACEMENTS = {
     export const IntroVideoButton = () => null;
   `,
   "/src/entrypoints/background/analytics.ts": `
+    export const captureDifficultWordsLevelEventInBackground = async () => {};
     export const captureSidePanelEventInBackground = async () => {};
     export const captureSiteIntroEventInBackground = async () => {};
     export const captureFeatureUsedEventInBackground = async () => {};
@@ -319,17 +328,27 @@ const PURE_GATEWAY_ALLOWED_IMPORTER_PATTERNS: Record<
     "/src/entrypoints/subtitles.content/learning/word-lookup-card.tsx",
     "/src/entrypoints/content-runtime/selection/selection-toolbar/translate-button/provider.tsx",
   ],
-  "/src/components/custom-action/save-to-notebase-button.tsx": [
-    "/src/components/custom-action/custom-action-panel.tsx",
+  "/src/components/custom-action/use-save-to-notebase.ts": [
+    "/src/components/custom-action/use-save-note.ts",
   ],
   "/src/components/custom-action/save-to-notebase-dialog-host.tsx": [
-    "/src/entrypoints/translation-hub/components/hub-results.tsx",
-    "/src/entrypoints/content-runtime/selection/selection-toolbar/custom-action-button/provider.tsx",
+    "/src/entrypoints/translation-hub/app.tsx",
+    "/src/entrypoints/content-runtime/selection/app.tsx",
+    "/src/entrypoints/sidepanel/selection/panel-selection.tsx",
     "/src/entrypoints/subtitles.content/learning/word-lookup-card.tsx",
   ],
-  "/src/components/custom-action/notebase-limit-toast.ts": [
-    "/src/components/custom-action/use-save-to-notebase.ts",
-    "/src/components/custom-action/save-to-notebase-dialog-host.tsx",
+  "/src/entrypoints/content-runtime/selection/annotation/use-page-marks.ts": [
+    "/src/entrypoints/content-runtime/selection/annotation/provider.tsx",
+  ],
+  "/src/entrypoints/content-runtime/selection/save-words/use-save-words.ts": [
+    "/src/entrypoints/content-runtime/selection/app.tsx",
+  ],
+  "/src/entrypoints/subtitles.content/ui/use-no-subtitles-offer.ts": [
+    "/src/entrypoints/subtitles.content/ui/no-subtitles-prompt.tsx",
+  ],
+  "/src/utils/auth/session-status.ts": [
+    "/src/components/user-account-menu/shared.tsx",
+    "/src/entrypoints/popup/components/ai-smart-context/index.tsx",
   ],
   "/src/components/badges/plan-badge.tsx": [
     "/src/entrypoints/subtitles.content/ui/subtitles-settings-panel/components/request-ai-subtitles-item.tsx",
@@ -365,6 +384,8 @@ const PURE_GATEWAY_ALLOWED_IMPORTER_PATTERNS: Record<
     "/src/entrypoints/background/feature-used-event.ts",
   ],
   "/src/utils/auth/auth-client.ts": [
+    "/src/components/custom-action/save-note-button.tsx",
+    "/src/entrypoints/options/pages/custom-actions/connected-apps/connected-apps-config.tsx",
     "/src/entrypoints/sidepanel/chat/chat-tool.tsx",
     "/src/entrypoints/popup/components/ai-smart-context/index.tsx",
     "/src/entrypoints/popup/app.tsx",
@@ -374,9 +395,8 @@ const PURE_GATEWAY_ALLOWED_IMPORTER_PATTERNS: Record<
     "/src/utils/subtitles/ai/",
     "/src/entrypoints/options/pages/custom-actions/action-config-form/notebase-connection-field.tsx",
     "/src/components/usage/ai-subtitles-usage/index.tsx",
-    "/src/components/custom-action/save-to-notebase-button.tsx",
-    "/src/components/custom-action/save-to-notebase-dialog-host.tsx",
-    "/src/components/custom-action/use-save-to-notebase.ts",
+    "/src/entrypoints/options/pages/custom-actions/connected-apps/use-connected-apps.ts",
+    "/src/hooks/use-maimemo-connected.ts",
   ],
   "/src/utils/auth/host-permission.ts": ["/src/components/user-account-menu/"],
   "/src/utils/orpc/client.ts": [
@@ -388,11 +408,11 @@ const PURE_GATEWAY_ALLOWED_IMPORTER_PATTERNS: Record<
     "/src/utils/subtitles/ai/",
     "/src/entrypoints/options/pages/custom-actions/action-config-form/notebase-connection-field.tsx",
     "/src/components/usage/ai-subtitles-usage/index.tsx",
-    "/src/components/custom-action/save-to-notebase-button.tsx",
-    "/src/components/custom-action/save-to-notebase-dialog-host.tsx",
-    "/src/components/custom-action/use-save-to-notebase.ts",
+    "/src/entrypoints/options/pages/custom-actions/connected-apps/use-connected-apps.ts",
+    "/src/hooks/use-maimemo-connected.ts",
   ],
   "/src/utils/orpc/background-client.ts": [
+    "/src/entrypoints/background/connected-apps.ts",
     "/src/entrypoints/background/tts-synthesize.ts",
     "/src/entrypoints/background/chat/call-preview.ts",
     "/src/entrypoints/background/background-stream.ts",
@@ -469,6 +489,12 @@ export function createPureServiceBoundaryPlugin(projectRoot: string): Plugin {
       const file = normalizeModuleId(id)
       if (file.includes("/src/locales/") && file.endsWith(".yml")) {
         return code.replace(/^ +([\w-]+):.*$/gm, (line, key: string) =>
+          isPromotionKey(key) ? "" : line,
+        )
+      }
+      // v099 backfills descriptions from a frozen copy, not from the filtered locales.
+      if (file.endsWith("/src/utils/config/migration-scripts/v098-to-v099.ts")) {
+        return code.replace(/^  (\w+):\s*"[^"\n]*",$/gm, (line, key: string) =>
           isPromotionKey(key) ? "" : line,
         )
       }

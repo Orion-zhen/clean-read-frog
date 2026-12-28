@@ -25,6 +25,7 @@ import { startChatFollowUp } from "./chat/follow-up"
 import { ensureInitializedConfig, isFreshInstalledConfig } from "./config"
 import { setUpConfigBackup } from "./config-backup"
 import { setupConfigSync, syncConfigAfterUpdate } from "./config-sync"
+import { setupConnectedAppsHandlers } from "./connected-apps"
 import { initializeContextMenu, registerContextMenuListeners } from "./context-menu"
 import {
   cleanupAllAiSegmentationCache,
@@ -40,6 +41,7 @@ import { setupGlossaryMessageHandlers } from "./glossary"
 import { setupHostedAiStatusHandler } from "./hosted-ai-status"
 import { setupIframeInjection } from "./iframe-injection"
 import { createInPagePanels, setupInPagePanelMessageHandler } from "./in-page-panel"
+import { setupInPagePopupMessageHandler } from "./in-page-popup"
 import { setupLLMGenerateTextMessageHandlers } from "./llm-generate-text"
 import { initMockData } from "./mock-data"
 import { newUserGuide } from "./new-user-guide"
@@ -123,6 +125,11 @@ export default defineBackground({
       registerMessageHandler: onMessage,
       tabs: browser.tabs,
     })
+    setupInPagePopupMessageHandler({
+      registerMessageHandler: onMessage,
+      windows: browser.windows,
+      tabs: browser.tabs,
+    })
     setupSidePanelMessageHandler({
       extensionBrowser: browser,
       registerMessageHandler: onMessage,
@@ -133,6 +140,8 @@ export default defineBackground({
       },
       startFollowUp: startChatFollowUp,
       onFollowUpSent: ({ card }, shown) => {
+        // The website records the questions its own buttons send.
+        if (!card) return
         void captureSidePanelEventInBackground({
           event: "chat_follow_up_sent",
           properties: {
@@ -214,7 +223,7 @@ export default defineBackground({
 
     // Register context menu listeners synchronously
     // This ensures listeners are registered before Chrome completes initialization
-    registerContextMenuListeners(() => backgroundReady)
+    registerContextMenuListeners(() => backgroundReady, inPagePanels)
     // Synchronously too; it syncs nothing before the config is initialized.
     if (!__PURE_BUILD__) setupConfigSync(() => backgroundReady)
 
@@ -225,6 +234,7 @@ export default defineBackground({
       setupNotebasePendingSaveProcessor(() => backgroundReady)
     }
     setupGlossaryMessageHandlers()
+    setupConnectedAppsHandlers()
     setupEdgeTTSMessageHandlers()
     setupLLMGenerateTextMessageHandlers()
     setupTTSPlaybackMessageHandlers()

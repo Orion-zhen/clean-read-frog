@@ -104,6 +104,9 @@ function FileTranslationRedirect() {
 /** Sections that moved off Preferences, and the page each lives on now. */
 const MOVED_PREFERENCE_SECTIONS = new Map<string, RoutePath>([
   ["analytics", "/advanced/other-settings"],
+  ["webdav-sync", "/preference/manual-sync"],
+  ["google-drive-sync", "/preference/manual-sync"],
+  ["manual-config-sync", "/preference/manual-sync"],
 ])
 
 /** Preferences, where an old link to a section that moved away lands on its new page. */
@@ -160,6 +163,11 @@ const TranslationQueuePage = lazy(() =>
 const ConfigBackupPage = lazy(() =>
   import("./pages/preference/config/config-backup").then((module) => ({
     default: module.ConfigBackupPage,
+  })),
+)
+const ManualSyncPage = lazy(() =>
+  import("./pages/preference/config/manual-sync").then((module) => ({
+    default: module.ManualSyncPage,
   })),
 )
 const ExtensionActivationPage = lazy(() =>
@@ -222,6 +230,7 @@ const ROUTE_COMPONENTS: Record<RoutePath, ComponentType> = {
   "/advanced/simple-mode": SimpleModePage,
   "/advanced/other-settings": OtherSettingsPage,
   "/preference/config-backup": ConfigBackupPage,
+  "/preference/manual-sync": ManualSyncPage,
   "/preference/extension-activation": ExtensionActivationPage,
   "/preference/shortcuts": ShortcutsPage,
   "/page-translation/custom-css": CustomCssPage,

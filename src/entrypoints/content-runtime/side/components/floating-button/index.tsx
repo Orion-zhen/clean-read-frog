@@ -1,5 +1,5 @@
 import type { FloatingButtonSide } from "@/types/config/floating-button"
-import { IconCheck, IconLock, IconLockOpen, IconSettings, IconX } from "@tabler/icons-react"
+import { IconCheck, IconLock, IconLockOpen, IconX } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { browser } from "#imports"
@@ -15,7 +15,6 @@ import { useIsFullscreen } from "@/hooks/use-is-fullscreen"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext } from "@/utils/analytics"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
-import { isBetaFeatureOn } from "@/utils/beta-features"
 import { APP_NAME } from "@/utils/constants/app"
 import { isFeatureOn } from "@/utils/features"
 import { getFrogClickAction } from "@/utils/floating-button-tools"
@@ -32,6 +31,7 @@ import {
 } from "../../atoms"
 import { shadowWrapper } from "../../main"
 import HiddenButton from "./components/hidden-button"
+import { SettingsButton } from "./settings-popover"
 import { ToolkitButton } from "./toolkit"
 import { useFloatingButtonTools } from "./use-floating-button-tools"
 
@@ -123,6 +123,7 @@ export default function FloatingButton() {
   const [isDraggingButton, setIsDraggingButton] = useAtom(isDraggingButtonAtom)
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const [isToolkitOpen, setIsToolkitOpen] = useState(false)
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [isHitAreaExpanded, setIsHitAreaExpanded] = useState(false)
   const [dragPreviewPosition, setDragPreviewPosition] = useState<DragPoint | null>(null)
   const isFullscreen = useIsFullscreen()
@@ -134,7 +135,8 @@ export default function FloatingButton() {
   const lastDragPreviewRef = useRef<DragPoint | null>(null)
   const isFloatingButtonLocked = floatingButton.locked
   const floatingButtonSide = getFloatingButtonSide(floatingButton.side)
-  const isFloatingButtonExpanded = isHitAreaExpanded || isDropdownOpen || isToolkitOpen
+  const isFloatingButtonExpanded =
+    isHitAreaExpanded || isDropdownOpen || isToolkitOpen || isSettingsOpen
   const isMainButtonAttached = isFloatingButtonLocked || isFloatingButtonExpanded
 
   useEffect(() => {
@@ -178,6 +180,7 @@ export default function FloatingButton() {
     setIsHitAreaExpanded(false)
     setIsDropdownOpen(false)
     setIsToolkitOpen(false)
+    setIsSettingsOpen(false)
   }, [isFullscreen, setIsDraggingButton])
 
   // A click set to translate the page, while simple mode has page translation off, says so
@@ -224,7 +227,7 @@ export default function FloatingButton() {
   // Sent before anything is awaited: Chrome and Edge open their panel only while the click is
   // being handled.
   const toggleSidePanel = () => {
-    void Promise.resolve(sendMessage("toggleSidePanel")).then(
+    void Promise.resolve(sendMessage("toggleSidePanel", undefined)).then(
       (result) => {
         if (result && !result.ok) showSidePanelCannotOpenToast()
       },
@@ -271,6 +274,7 @@ export default function FloatingButton() {
     setIsHitAreaExpanded(false)
     setIsDropdownOpen(false)
     setIsToolkitOpen(false)
+    setIsSettingsOpen(false)
     setIsDraggingButton(true)
   }
 
@@ -383,7 +387,7 @@ export default function FloatingButton() {
   }
 
   const handleMouseLeave = () => {
-    if (!isDropdownOpen && !isToolkitOpen && !isDraggingButton) {
+    if (!isDropdownOpen && !isToolkitOpen && !isSettingsOpen && !isDraggingButton) {
       setIsHitAreaExpanded(false)
     }
   }
@@ -449,6 +453,11 @@ export default function FloatingButton() {
     if (!open) foldUnlessHovered()
   }
 
+  const handleSettingsOpenChange = (open: boolean) => {
+    setIsSettingsOpen(open)
+    if (!open) foldUnlessHovered()
+  }
+
   return (
     <div
       ref={containerRef}
@@ -502,7 +511,7 @@ export default function FloatingButton() {
                 )}
               </HiddenButton>
             ))}
-        {!isDraggingButton && isBetaFeatureOn(config, "toolkit") && (
+        {!isDraggingButton && (
           <ToolkitButton
             side={floatingButtonSide}
             expanded={areToolsOut}
@@ -564,15 +573,13 @@ export default function FloatingButton() {
         </div>
       </div>
       {!isDraggingButton && (
-        <HiddenButton
+        <SettingsButton
           side={floatingButtonSide}
           expanded={areToolsOut}
+          shown={isFloatingButtonExpanded}
           className={settingsClassName}
-          icon={<IconSettings className="h-5 w-5" />}
-          label={i18n.t("options.floatingButton.tooltips.settings")}
-          onClick={() => {
-            void sendMessage("openOptionsPage", undefined)
-          }}
+          open={isSettingsOpen}
+          onOpenChange={handleSettingsOpenChange}
         />
       )}
     </div>

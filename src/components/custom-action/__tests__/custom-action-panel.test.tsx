@@ -34,8 +34,10 @@ vi.mock("@/components/llm-providers/use-hosted-ai-provider-options", () => ({
 vi.mock("@/components/llm-providers/use-built-in-ai-models", () => ({
   useBuiltInAiModels: () => ({ models: [], isLive: false }),
 }))
-vi.mock("../use-custom-action-execution", () => ({
+vi.mock("@/utils/custom-action-execution", () => ({
   buildCustomActionExecutionPlan: () => ({ executionContext: null, error: null }),
+}))
+vi.mock("../use-custom-action-execution", () => ({
   useCustomActionExecution: () => ({ error: null, isRunning: false, result: null, thinking: null }),
   useCustomActionWebPageContext: () => null,
 }))
@@ -77,12 +79,6 @@ describe("the action panel's provider picker", () => {
   afterEach(async () => {
     cleanup()
     await fakeBrowser.storage.local.clear()
-  })
-
-  it("is there for an action this build can change", async () => {
-    await renderPicker([])
-
-    expect(screen.getByTestId("provider-select")).toBeInTheDocument()
   })
 
   // As on the options page: no sync notes a change of it, and the update

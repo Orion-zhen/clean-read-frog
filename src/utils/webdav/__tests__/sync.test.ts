@@ -152,8 +152,9 @@ describe("WebDAV sync", () => {
       expect(providerTypes).not.toContain("jalapenocloud")
       expect(providerTypes).not.toContain("ifapi")
 
-      local.value.language.targetCode = "ja"
-      await setLocalConfigAndMeta(local.value, { ...local.meta, lastModifiedAt: 3000 })
+      const updated = structuredClone(local.value)
+      updated.language.targetCode = "ja"
+      await setLocalConfigAndMeta(updated, { ...local.meta, lastModifiedAt: 3000 })
       fetchMock
         .mockResolvedValueOnce(
           new Response(JSON.stringify(legacy), { headers: { ETag: '"v107"' } }),

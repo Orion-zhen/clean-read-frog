@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { configSchema } from "@/types/config/config"
 import { migrate as migrateFallbackVoice } from "@/utils/config/migration-scripts/v144-to-v145"
 import { migrate as migrateSidePanelOutOfBeta } from "@/utils/config/migration-scripts/v154-to-v155"
+import { migrate as migrateSonnet } from "@/utils/config/migration-scripts/v160-to-v161"
 import { parseConfig } from "@/utils/config/repair"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS } from "@/utils/constants/prompt"
@@ -294,11 +295,8 @@ describe("a reset to the default config", () => {
     await settle(a, b)
     expect(b.config.pageTranslation.customPromptsConfig.promptId).toBe("p1")
 
-    // As the options page does it: the fresh defaults, Beta left on.
-    await a.edit((config) => ({
-      ...configSchema.parse(buildFreshDefaultConfig()),
-      betaExperience: config.betaExperience,
-    }))
+    // As the options page does it: the fresh defaults.
+    await a.edit(() => configSchema.parse(buildFreshDefaultConfig()))
     await settle(a, b)
 
     const fresh = configSchema.parse(buildFreshDefaultConfig())
@@ -522,7 +520,7 @@ describe("an update from the build that synced no settings", () => {
     const backups = b.backups.length
 
     b.restart()
-    // Beta turned on again, or Google Drive brought something: a count with no sync.
+    // Google Drive brought something, say: a count with no sync.
     await b.engine.reconcile()
     expect(b.backups.slice(backups)).toEqual([before])
     await settle(b, a)
@@ -870,6 +868,125 @@ describe("the click on the frog, which v155 leaves doing what it did", () => {
     await settle(old, fresh)
 
     expect(fresh.config.floatingButton.clickAction).toBe("translate")
+  })
+})
+
+describe("Built-in AI's Claude Sonnet 5.5, which v161 moves to 5.6", () => {
+  const OLD = "read-frog-ai:claude-sonnet-5-5"
+  const NEW = "read-frog-ai:claude-sonnet-5-6"
+  const HAIKU = "read-frog-ai:claude-haiku-5-5"
+  // The build before v161. No value here reaches another conversion.
+  const BEFORE_V161: SyncFormatContext = { ...DEFAULT_FORMAT_CONTEXT, conversions: [] }
+  const HUB = "translationHub.selectedProviderIds"
+  const FEATURES = [
+    "pageTranslation.providerId",
+    "videoSubtitles.providerId",
+    "inputTranslation.providerId",
+    "languageDetection.providerId",
+    "chat.providerId",
+    "selectionToolbar.features.translate.providerId",
+    "selectionToolbar.noteSuggestion.providerId",
+  ]
+
+  function putOn(config: Config, providerId: string, hub: string[]) {
+    for (const id of FEATURES) setSetting(config, id, providerId)
+    setSetting(config, HUB, hub)
+    for (const action of Object.values(config.selectionToolbar.builtInActions)) {
+      action.providerId = providerId
+    }
+    config.selectionToolbar.customActions = [customAction("mine", "Mine", { providerId })]
+  }
+
+  function choicesOf({ config }: Device) {
+    return {
+      features: FEATURES.map((id) => settingOf(config, id)),
+      hub: settingOf(config, HUB),
+      builtIn: Object.values(config.selectionToolbar.builtInActions).map((a) => a.providerId),
+      mine: findAction(config, "mine")?.providerId,
+    }
+  }
+
+  const all = (providerId: string, hub: string[]) => ({
+    features: FEATURES.map(() => providerId),
+    hub,
+    builtIn: [providerId, providerId, providerId],
+    mine: providerId,
+  })
+
+  function update(device: Device) {
+    device.writeUnnoted((config) => migrateSonnet(config))
+    device.restart()
+  }
+
+  it("moves every device, pushing nothing", async () => {
+    const a = new Device("A", cloud, { context: BEFORE_V161 })
+    const b = new Device("B", cloud, { context: BEFORE_V161 })
+    await a.edit((config) => putOn(config, OLD, [OLD, HAIKU, NEW]))
+    await settle(a, b)
+    expect(choicesOf(b)).toEqual(all(OLD, [OLD, HAIKU, NEW]))
+    const since = b.server().requests.length
+
+    update(b)
+    await settle(b, a)
+    expect(choicesOf(b)).toEqual(all(NEW, [NEW, HAIKU]))
+    expect(choicesOf(a)).toEqual(all(OLD, [OLD, HAIKU, NEW]))
+
+    update(a)
+    const c = new Device("C", cloud)
+    await settle(a, b, c)
+    for (const device of [a, b, c]) expect(choicesOf(device)).toEqual(all(NEW, [NEW, HAIKU]))
+    expect(pushedKeys(a, since)).toEqual([])
+    expect(cloudSetting(a, "chat.providerId")).toBe(OLD)
+  })
+
+  it("takes a 5.5 a device not yet updated picks later as 5.6, and sends nothing back", async () => {
+    const old = new Device("Old", cloud, { context: BEFORE_V161 })
+    const updated = new Device("Updated", cloud)
+    await settle(old, updated)
+    clock.advance(30 * 24 * 60 * 60 * 1000)
+    await set(old, "chat.providerId", OLD)
+    await old.sync()
+    const since = updated.server().requests.length
+
+    await settle(updated, old)
+
+    expect(settingOf(updated.config, "chat.providerId")).toBe(NEW)
+    expect(settingOf(old.config, "chat.providerId")).toBe(OLD)
+    expect(pushedKeys(updated, since)).toEqual([])
+  })
+
+  it("sends a 5.5 picked on this build once, and holds 5.6 from then on", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await set(a, "chat.providerId", HAIKU)
+    await settle(a, b)
+    const since = a.server().requests.length
+
+    await set(a, "chat.providerId", OLD)
+    await settle(a, b)
+    await settle(a, b)
+
+    expect(pushedKeys(a, since)).toEqual(["setting/chat.providerId"])
+    for (const device of [a, b]) expect(settingOf(device.config, "chat.providerId")).toBe(NEW)
+  })
+
+  it("keeps the reasoning levels under the old model's record, pushing nothing", async () => {
+    const levels = { chat: "high" }
+    const a = new Device("A", cloud, { context: BEFORE_V161 })
+    await a.edit((config) => {
+      config.builtInAi.models["claude-sonnet-5-5"] = { reasoning: levels }
+    })
+    await a.sync()
+    const since = a.server().requests.length
+
+    update(a)
+    const b = new Device("B", cloud)
+    await settle(a, b)
+
+    expect(pushedKeys(a, since)).toEqual([])
+    for (const device of [a, b]) {
+      expect(device.config.builtInAi.models).toEqual({ "claude-sonnet-5-5": { reasoning: levels } })
+    }
   })
 })
 
@@ -1874,7 +1991,7 @@ describe("what stays on the device", () => {
     config.floatingButton.side = "left"
     config.sideContent.width = WIDTH
     config.videoSubtitles.position = { percent: PERCENT, anchor: "top" }
-    config.betaExperience = { cloudSync: true, toolkit: true }
+    config.betaExperience = { sidePanel: true }
     // And things that do go, around them.
     config.tts.rate = 10
     config.pageTranslation.mode = "translationOnly"
@@ -1923,10 +2040,7 @@ describe("what stays on the device", () => {
     await settle(device, other)
 
     // A reset to the defaults, as the options page does it.
-    await device.edit((config) => ({
-      ...configSchema.parse(buildFreshDefaultConfig()),
-      betaExperience: config.betaExperience,
-    }))
+    await device.edit(() => configSchema.parse(buildFreshDefaultConfig()))
     await settle(device, other)
 
     const requests = [...cloud.servers.values()].flatMap((server) => server.requests)

@@ -217,7 +217,6 @@ let inflightStatus: Promise<HostedAiStatus | undefined> | null = null
  */
 export function fetchHostedAiStatus(): Promise<HostedAiStatus | undefined> {
   if (__PURE_BUILD__) return Promise.resolve(undefined)
-
   if (inflightStatus) {
     return inflightStatus
   }
@@ -303,6 +302,35 @@ async function findKnownHostedAiModel(
 }
 
 /**
+ * Asks whether this account can run the model for `feature` now, and throws the reason where the
+ * server says it cannot.
+ */
+export async function requireHostedAiModel(
+  provider: SystemProviderRef,
+  feature: HostedAiFeature,
+): Promise<HostedAiModelVerdict> {
+  if (__PURE_BUILD__) throw new Error("Hosted AI is unavailable in the Pure distribution")
+  const status = await fetchHostedAiStatus()
+  const verdict = getHostedAiModelVerdict(status, feature, provider.model)
+
+  if (verdict.kind === "blocked") {
+    const reason = verdict.tierStatus.unavailableReason ?? undefined
+    throw new HostedAiProviderUnavailableError(
+      provider,
+      getHostedAiTierDescription(verdict.tierStatus, {
+        credit: getHostedAiCreditForFeature(status, feature),
+      }) ?? i18n.t("hostedAi.availability.serviceUnavailable"),
+      await getHostedAiRefusalAction(reason, feature),
+      reason,
+    )
+  }
+  if (verdict.kind === "unavailable") {
+    throw createModelUnavailableError(provider, verdict)
+  }
+  return verdict
+}
+
+/**
  * `feature` is the hosted feature this provider will be billed against. It
  * decides which tier status gates the call, so it must be the feature the
  * caller actually runs — passing `pageTranslation` for a subtitle run would
@@ -329,26 +357,7 @@ export async function serializeProviderRef(
     return { kind: "local", config: provider.config }
   }
 
-  if (__PURE_BUILD__) throw new Error("Hosted AI is unavailable in the Pure distribution")
-
-  const status = await fetchHostedAiStatus()
-  const verdict = getHostedAiModelVerdict(status, feature, provider.model)
-
-  if (verdict.kind === "blocked") {
-    const reason = verdict.tierStatus.unavailableReason ?? undefined
-    throw new HostedAiProviderUnavailableError(
-      provider,
-      getHostedAiTierDescription(verdict.tierStatus, {
-        credit: getHostedAiCreditForFeature(status, feature),
-      }) ?? i18n.t("hostedAi.availability.serviceUnavailable"),
-      await getHostedAiRefusalAction(reason, feature),
-      reason,
-    )
-  }
-  if (verdict.kind === "unavailable") {
-    throw createModelUnavailableError(provider, verdict)
-  }
-
+  const verdict = await requireHostedAiModel(provider, feature)
   const [model, choice] = await Promise.all([
     findKnownHostedAiModel(verdict, provider.model),
     feature === "languageDetection"

@@ -119,21 +119,25 @@ export function normalizeConfigForDistribution(config: Config): Config {
     return nextProviderId
   }
 
-  const normalizeBuiltInAction = (action: SelectionToolbarBuiltInActionState) => {
-    const { notebaseConnection: _notebaseConnection, ...localAction } = action
-    const providerId = llmProviderId(action.providerId)
-    return { ...localAction, providerId }
+  function normalizeAction<
+    T extends Pick<
+      SelectionToolbarBuiltInActionState,
+      "providerId" | "notebaseConnection" | "maimemo" | "saveDestination"
+    >,
+  >(action: T) {
+    const { notebaseConnection: _notebase, maimemo: _maimemo, saveDestination, ...local } = action
+    return {
+      ...local,
+      ...(saveDestination === "anki" && { saveDestination }),
+      providerId: llmProviderId(action.providerId),
+    }
   }
   const builtInActions = { ...config.selectionToolbar.builtInActions }
   for (const key of Object.keys(builtInActions) as (keyof typeof builtInActions)[]) {
-    builtInActions[key] = normalizeBuiltInAction(builtInActions[key])
+    builtInActions[key] = normalizeAction(builtInActions[key])
   }
 
-  const customActions = config.selectionToolbar.customActions.map((action) => {
-    const { notebaseConnection: _notebaseConnection, ...actionWithoutNotebase } = action
-    const providerId = llmProviderId(action.providerId)
-    return { ...actionWithoutNotebase, providerId }
-  })
+  const customActions = config.selectionToolbar.customActions.map(normalizeAction)
 
   const languageDetection = (() => {
     if (config.languageDetection.mode !== "llm") {

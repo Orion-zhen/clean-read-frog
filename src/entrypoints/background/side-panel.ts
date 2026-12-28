@@ -1,7 +1,9 @@
 import type { browser } from "#imports"
 import type { ChatFollowUpTab } from "./chat/follow-up"
 import type { InPagePanels } from "./in-page-panel"
+import type { PanelTarget } from "@/entrypoints/sidepanel/host/types"
 import type { SidePanelToolId, SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
+import type { ActivePage } from "@/utils/chat/page-state"
 import type {
   ChatFollowUpRequest,
   ChatFollowUpResult,
@@ -36,7 +38,7 @@ interface SidePanelStateInfo {
   windowId?: number
 }
 
-/** The tab a page's message came from. */
+/** The tab a page's message came from, or the one the popup names. */
 interface SenderTab {
   id?: number
   windowId?: number
@@ -168,9 +170,9 @@ export function getSidePanelApi(extensionBrowser: typeof browser): ChromiumSideP
 type SidePanelWindowState = ReturnType<typeof createSidePanelWindowState>
 
 /**
- * Opens the browser's own panel in the window, which Chrome and Edge do only while the page's
- * click or key is being handled: called before anything is awaited. Resolves with whether it
- * opened, false where the browser turned it down (360's browsers turn every `open()` down, and
+ * Opens the browser's own panel in the window, which Chrome and Edge do only while the click or
+ * key that asked for it is being handled: called before anything is awaited. Resolves with whether
+ * it opened, false where the browser turned it down (360's browsers turn every `open()` down, and
  * `onlyInBrowserWindows` the windows it can't show in); null where there is no panel to open.
  */
 function openBrowserPanel(
@@ -197,8 +199,8 @@ function openBrowserPanel(
 }
 
 /**
- * Opens or closes the side panel for the tab a page's click or key came from: the browser's own
- * where it opens one, the one in the page elsewhere.
+ * Opens or closes the side panel for the tab a page's click or key came from, or the one the popup
+ * names: the browser's own where it opens one, the one in the page elsewhere.
  */
 export function createToggleSidePanelHandler({
   getApi,
@@ -209,10 +211,13 @@ export function createToggleSidePanelHandler({
   windowState?: SidePanelWindowState
   inPage: Pick<InPagePanels, "toggle" | "giveWay">
 }) {
-  return (message: { sender?: { tab?: SenderTab } }): Promise<SidePanelToggleResult> => {
-    const tab = message.sender?.tab
+  return (message: {
+    data?: { tab: SenderTab }
+    sender?: { tab?: SenderTab }
+  }): Promise<SidePanelToggleResult> => {
+    const tab = message.data?.tab ?? message.sender?.tab
     if (typeof tab?.id !== "number") {
-      log.warn("Cannot toggle the side panel without the sender's tab", { sender: message.sender })
+      log.warn("Cannot toggle the side panel without a tab", { sender: message.sender })
       return Promise.resolve({ ok: false, reason: "missing-tab" })
     }
     const tabId = tab.id
@@ -284,9 +289,10 @@ const TOOL_REQUEST_TTL_MS = 10_000
 
 /**
  * The tool the browser's own panel was asked to show: by a shortcut, by a question asked under a
- * selection toolbar card, which Chat answers, or by annotation mode's Ask Chat. The panel takes
- * it when it loads, or at once when it is already open and told so; only the panel of the window
- * the request came from. The panel in a page is handed it instead (`InPagePanels.show`).
+ * selection toolbar card or by a page of readfrog.app, which Chat answers, or by annotation mode's
+ * Ask Chat. The panel takes it when it loads, or at once when it is already open and told so; only
+ * the panel of the window the request came from. The panel in a page is handed it instead
+ * (`InPagePanels.show`).
  */
 export function createSidePanelToolRequests(now: () => number = Date.now) {
   let request: (SidePanelToolRequest & { windowId: number | undefined; at: number }) | null = null
@@ -389,8 +395,8 @@ interface ChatHighlightsMessage {
 }
 
 /**
- * Takes a question asked under a selection toolbar card to Chat: starts its conversation, and
- * shows it in Chat in the side panel for the sender's tab (`showToolForTab`). The conversation is
+ * Takes a question asked under a selection toolbar card, or by a page of readfrog.app, to Chat:
+ * starts its conversation, and shows it in Chat in the side panel for the sender's tab (`showToolForTab`). The conversation is
  * saved with the question in it before the panel is pointed at it: a panel that loaded it sooner
  * would show the answer without the question.
  */
@@ -414,7 +420,7 @@ export function createChatFollowUpHandler({
       shown = await showToolForTab(
         routing,
         { ...tab, id: tab.id },
-        { tool: "chat", via: "follow_up" },
+        { tool: "chat", via: message.data.card ? "follow_up" : "website" },
         () => startFollowUp(message.data, tab),
       )
     } catch (error) {
@@ -427,8 +433,8 @@ export function createChatFollowUpHandler({
 }
 
 /**
- * Opens Chat for the words annotated on a page, from annotation mode's pill: in a new
- * conversation, which sends nothing. The panel reads the page's highlights itself and offers
+ * Opens Chat for a page's highlights, from annotation mode's pill: in a new
+ * conversation, which sends nothing. The panel reads the highlights itself and offers
  * them with the next message.
  */
 export function createChatHighlightsHandler({
@@ -460,6 +466,66 @@ export function createChatHighlightsHandler({
     }
     const count = message.data?.count
     onOpened(typeof count === "number" && count >= 0 ? Math.floor(count) : 0, shown)
+    return { ok: true, shown }
+  }
+}
+
+interface SidePanelFollowUpMessage {
+  data: { request: ChatFollowUpRequest; page: ActivePage | null; target: PanelTarget }
+}
+
+/**
+ * Points a side panel that is open at a conversation and shows Chat in it, as `showToolForTab`
+ * does a panel it opened: the browser's own panel of a window, or the one in a tab's page.
+ * Resolves with whether the panel shows it.
+ */
+async function showConversationInPanel(
+  { toolRequests, notifyToolRequested, inPage }: PanelRouting,
+  target: PanelTarget,
+  chatId: string,
+): Promise<boolean> {
+  const request: SidePanelToolRequest = { tool: "chat", via: "follow_up" }
+  if (target.kind === "window") {
+    await storage.setItem(sidePanelChatKey(target.windowId), chatId)
+    toolRequests.request(request.tool, target.windowId, request.via)
+    notifyToolRequested()
+    return true
+  }
+  await inPage.showConversation(target.tabId, chatId)
+  return await inPage.show(target.tabId, [
+    { kind: "conversation", chatId },
+    { kind: "tool", request },
+  ])
+}
+
+/**
+ * Takes a question asked under a selection toolbar card in the side panel to Chat in that
+ * panel: starts its conversation as a page's card's (`createChatFollowUpHandler`), about the page
+ * beside the panel, which the panel names, then shows it there.
+ */
+export function createSidePanelFollowUpHandler({
+  startFollowUp,
+  onSent = () => {},
+  ...routing
+}: PanelRouting & {
+  startFollowUp: (request: ChatFollowUpRequest, tab: ChatFollowUpTab | undefined) => Promise<string>
+  onSent?: (request: ChatFollowUpRequest, shown: boolean) => void
+}) {
+  return async ({
+    data: { request, page, target },
+  }: SidePanelFollowUpMessage): Promise<ChatFollowUpResult> => {
+    let shown: boolean
+    try {
+      const chatId = await startFollowUp(
+        request,
+        page ? { id: page.tabId, title: page.title, url: page.url } : undefined,
+      )
+      shown = await showConversationInPanel(routing, target, chatId)
+    } catch (error) {
+      log.error("Could not start the conversation of a follow-up in the side panel", { error })
+      return { ok: false }
+    }
+    onSent(request, shown)
     return { ok: true, shown }
   }
 }
@@ -543,6 +609,10 @@ export function setupSidePanelMessageHandler({
     registerMessageHandler(
       "chatFollowUp",
       createChatFollowUpHandler({ ...routing, startFollowUp, onSent: onFollowUpSent }),
+    )
+    registerMessageHandler(
+      "sidePanelChatFollowUp",
+      createSidePanelFollowUpHandler({ ...routing, startFollowUp, onSent: onFollowUpSent }),
     )
   }
   registerMessageHandler(

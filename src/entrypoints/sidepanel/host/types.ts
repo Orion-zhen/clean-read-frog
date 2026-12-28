@@ -1,5 +1,6 @@
 import type { SidePanelToolRequest } from "../tools"
 import type { ActivePage, PageState } from "@/utils/chat/page-state"
+import type { SelectionMenuAction } from "@/utils/context-menu"
 
 export type PanelSide = "left" | "right"
 
@@ -48,13 +49,21 @@ export interface PanelHost {
   watchActivePage: (target: PanelTarget, onChange: (page: ActivePage | null) => void) => () => void
   readPageState: (tabId: number) => Promise<PageState>
   conversationStore: (target: PanelTarget) => ConversationStore
-  /** Each tool a shortcut, a follow-up or Ask Chat asks the panel for. */
+  /** Each tool a shortcut, a follow-up, Ask Chat or a page's question asks the panel for. */
   watchRequestedTools: (
     target: PanelTarget,
     show: (request: SidePanelToolRequest) => void,
   ) => () => void
   /** Each selection made on the panel's pages while the page sends them. */
   watchPageSelection: (target: PanelTarget, follow: (text: string) => void) => () => void
+  /**
+   * Each item of the right-click menu picked on a selection in the panel. The background sends a
+   * menu's item to the page it was opened on, which the panel isn't: it hands these to the panel.
+   */
+  watchMenuAction: (
+    target: PanelTarget,
+    handle: (action: SelectionMenuAction) => void,
+  ) => () => void
   /**
    * Called once the panel watches what it is handed (`usePanelReady`): what was handed to it
    * before reaches it then.

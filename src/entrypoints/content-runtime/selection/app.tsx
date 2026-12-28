@@ -1,5 +1,6 @@
 import { useAtomValue } from "jotai"
 import { useEffect } from "react"
+import { SaveToNotebaseDialogHost } from "@/components/custom-action/save-to-notebase-dialog-host"
 import { ToastProvider } from "@/components/ui/base-ui/toast"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import {
@@ -13,6 +14,7 @@ import { AnnotationProvider } from "./annotation/provider"
 import { BuiltInAiPromptDialog } from "./built-in-ai-prompt-dialog"
 import { DifficultWords } from "./difficult-words"
 import { useInputTranslation } from "./input-translation"
+import { useSaveWords } from "./save-words/use-save-words"
 import { SelectionToolbar } from "./selection-toolbar"
 import { SelectionCustomActionProvider } from "./selection-toolbar/custom-action-button/provider"
 import { SelectionSpeechProvider } from "./selection-toolbar/speak-button"
@@ -30,6 +32,7 @@ export default function App({
 }) {
   useInputTranslation()
   useContextMenuReadAloud()
+  useSaveWords()
   const opacity = useAtomValue(configFieldsAtomMap.selectionToolbar).opacity / 100
 
   useEffect(() => {
@@ -69,6 +72,7 @@ export default function App({
               <AnnotationModePill />
               {!__PURE_BUILD__ && <DifficultWords />}
               <BuiltInAiPromptDialog />
+              <SaveToNotebaseDialogHost />
             </AnnotationProvider>
           </SelectionSpeechProvider>
         </SelectionCustomActionProvider>

@@ -10,8 +10,6 @@ const root = path.resolve(import.meta.dirname, "../..")
 const customActionPanel = "/src/components/custom-action/custom-action-panel.tsx"
 const translationProvider =
   "/src/entrypoints/content-runtime/selection/selection-toolbar/translate-button/provider.tsx"
-const customActionProvider =
-  "/src/entrypoints/content-runtime/selection/selection-toolbar/custom-action-button/provider.tsx"
 const wordLookupCard = "/src/entrypoints/subtitles.content/learning/word-lookup-card.tsx"
 
 async function buildGateway(importer: string, gateway: string, exportName: string) {
@@ -49,12 +47,12 @@ async function buildGateway(importer: string, gateway: string, exportName: strin
 describe("Pure account UI build boundaries", () => {
   it.each([
     [
-      customActionPanel,
-      "/src/components/custom-action/save-to-notebase-button.tsx",
-      "SaveToNotebaseButton",
+      "/src/entrypoints/sidepanel/selection/panel-selection.tsx",
+      "/src/components/custom-action/save-to-notebase-dialog-host.tsx",
+      "SaveToNotebaseDialogHost",
     ],
     [
-      customActionProvider,
+      "/src/entrypoints/content-runtime/selection/app.tsx",
       "/src/components/custom-action/save-to-notebase-dialog-host.tsx",
       "SaveToNotebaseDialogHost",
     ],
@@ -117,13 +115,34 @@ describe("Pure account UI build boundaries", () => {
   })
 
   it("removes the Notebase quota promotion without loading pricing or messaging code", async () => {
-    const importer = "/src/components/custom-action/use-save-to-notebase.ts"
-    const gateway = "/src/components/custom-action/notebase-limit-toast.ts"
-    const chunk = await buildGateway(importer, gateway, "showNotebaseLimitExceededToast")
+    const importer = "/src/components/custom-action/use-save-note.ts"
+    const gateway = "/src/components/custom-action/use-save-to-notebase.ts"
+    const chunk = await buildGateway(importer, gateway, "useSaveToNotebase")
     const context = { PureGateway: {} as Record<string, () => unknown> }
     runInNewContext(chunk.code, context)
-    expect(context.PureGateway.showNotebaseLimitExceededToast!()).toBeUndefined()
+    expect(context.PureGateway.useSaveToNotebase!()).toMatchObject({ isAuthenticated: false })
     expect(Object.keys(chunk.modules).sort()).toEqual([root + importer, root + gateway].sort())
+  })
+
+  it("does not offer upgrades when a video has no subtitles", async () => {
+    const chunk = await buildGateway(
+      "/src/entrypoints/subtitles.content/ui/no-subtitles-prompt.tsx",
+      "/src/entrypoints/subtitles.content/ui/use-no-subtitles-offer.ts",
+      "useNoSubtitlesOffer",
+    )
+    const context = { PureGateway: {} as Record<string, () => unknown> }
+    runInNewContext(chunk.code, context)
+    expect(context.PureGateway.useNoSubtitlesOffer!()).toEqual({ kind: "none" })
+  })
+
+  it("keeps neutral descriptions without bundling legacy promotions", async () => {
+    const chunk = await buildGateway(
+      "/src/utils/config/migration.ts",
+      "/src/utils/config/migration-scripts/v098-to-v099.ts",
+      "migrate",
+    )
+    expect(chunk.code).not.toMatch(/jalapenocloud|atlascloud|tensdaq/)
+    expect(chunk.code).toContain("openai-compatible")
   })
 
   it("does not seed IF API when a Pure install migrates past v122", async () => {
@@ -159,8 +178,8 @@ describe("Pure account UI build boundaries", () => {
     await expect(
       buildGateway(
         "/src/entrypoints/popup/app.tsx",
-        "/src/components/custom-action/notebase-limit-toast.ts",
-        "showNotebaseLimitExceededToast",
+        "/src/components/custom-action/use-save-to-notebase.ts",
+        "useSaveToNotebase",
       ),
     ).rejects.toThrow("new account/cloud gateway importers")
   })

@@ -1,45 +1,59 @@
 import type { GeneratedI18nStructure } from "#i18n"
+import type { SidebarPagePath } from "../app-sidebar/nav-items"
 import type { BetaFeatureId } from "@/types/config/beta-experience"
 import type { FeatureTag } from "@/utils/features"
 import { BETA_FEATURES } from "@/utils/beta-features"
 import {
+  CONNECTED_APPS_SECTION_ID,
   CUSTOM_ACTION_LAYOUT_SECTION_ID,
   CUSTOM_ACTION_NOTEBASE_SECTION_ID,
+  getConnectedAppCardId,
   SIMPLE_MODE_SECTION_ID,
   SITE_INTROS_SECTION_ID,
 } from "@/utils/navigation"
+import { SIDEBAR_PAGES } from "../app-sidebar/nav-items"
 
 type I18nKey = keyof GeneratedI18nStructure
 
 export interface SearchItem {
-  sectionId: string
+  /** Where on the page to scroll. A page's own entry has none: it opens the page. */
+  sectionId?: string
   route: string
   titleKey: string
   descriptionKey?: string
   pageKey: string
+  /** The heading of the section the setting sits under, so a search for that heading finds it. */
+  sectionKey?: string
   /**
    * The feature a section belongs to when its page does not, so simple mode takes it away
    * with that feature, like the feature's pages: choosing it lands on the feature's switch.
    */
   feature?: FeatureTag
   /**
-   * Found only where its section can show. difficultWords: while the feature is not closed to
-   * the account (in testing, its page is hidden too). sidePanel: in a browser with a side panel.
-   * betaFeatures: while at least one beta feature is available in this browser. pdfViewerButton:
-   * in browsers whose own PDF viewer can show the button.
+   * Found only where its section can show. sidePanel: in a browser with a side panel.
+   * pdfViewerButton: in browsers whose own PDF viewer can show the button.
    */
-  gate?: "difficultWords" | "sidePanel" | "betaFeatures" | "pdfViewerButton"
+  gate?: "sidePanel" | "pdfViewerButton"
   /** Present on per-feature beta rows so availability follows the registry. */
   betaFeatureId?: BetaFeatureId
 }
 
-type SearchItemDefinition = Omit<SearchItem, "titleKey" | "descriptionKey" | "pageKey"> & {
+type SearchItemDefinition = Omit<
+  SearchItem,
+  "titleKey" | "descriptionKey" | "pageKey" | "sectionKey"
+> & {
   titleKey: I18nKey
   descriptionKey?: I18nKey
   pageKey: I18nKey
+  sectionKey?: I18nKey
 }
 
-const definitions: SearchItemDefinition[] = [
+/** Pages the sidebar shows only where their gate is open. */
+const PAGE_GATES: Partial<Record<SidebarPagePath, SearchItem["gate"]>> = {
+  "/chat": "sidePanel",
+}
+
+const SETTING_ITEMS = [
   // Advanced page
   {
     // The page's Features section, under the description that says what turning a feature off
@@ -57,6 +71,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.simpleMode.tips.siteIntros.title",
     descriptionKey: "options.simpleMode.tips.siteIntros.description",
     pageKey: "options.simpleMode.title",
+    sectionKey: "options.simpleMode.tips.title",
   },
   {
     sectionId: "glossary-applies-to",
@@ -78,6 +93,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.advanced.otherSettings.userExperience.analytics.title",
     descriptionKey: "options.advanced.otherSettings.userExperience.analytics.description",
     pageKey: "options.advanced.otherSettings.title",
+    sectionKey: "options.advanced.otherSettings.userExperience.title",
   },
   // Usage page
   {
@@ -116,6 +132,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.preference.translationLanguage.sourceCode.title",
     descriptionKey: "options.preference.translationLanguage.sourceCode.description",
     pageKey: "options.preference.title",
+    sectionKey: "options.preference.translationLanguage.title",
   },
   {
     sectionId: "translation-target-language",
@@ -123,6 +140,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.preference.translationLanguage.targetCode.title",
     descriptionKey: "options.preference.translationLanguage.targetCode.description",
     pageKey: "options.preference.title",
+    sectionKey: "options.preference.translationLanguage.title",
   },
   {
     // Its own page, drilled into from the Preference page's Extension activation section.
@@ -131,20 +149,48 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.preference.extensionActivation.mode.title",
     descriptionKey: "options.preference.extensionActivation.mode.description",
     pageKey: "options.preference.title",
+    sectionKey: "options.preference.extensionActivation.title",
+  },
+  {
+    sectionId: "cloud-sync",
+    route: "/preference",
+    titleKey: "options.preference.config.cloudSync.title",
+    descriptionKey: "options.preference.config.cloudSync.description",
+    pageKey: "options.preference.title",
+    sectionKey: "options.preference.config.title",
+  },
+  {
+    // Its own page, drilled into from the Preference page's Config section.
+    sectionId: "manual-sync",
+    route: "/preference/manual-sync",
+    titleKey: "options.preference.config.manualSyncPage.title",
+    descriptionKey: "options.preference.config.manualSyncPage.description",
+    pageKey: "options.preference.title",
+    sectionKey: "options.preference.config.title",
+  },
+  {
+    sectionId: "webdav-sync",
+    route: "/preference/manual-sync",
+    titleKey: "options.preference.config.webdav.title",
+    descriptionKey: "options.preference.config.webdav.description",
+    pageKey: "options.preference.title",
+    sectionKey: "options.preference.config.manualSyncPage.title",
   },
   {
     sectionId: "google-drive-sync",
-    route: "/preference",
+    route: "/preference/manual-sync",
     titleKey: "options.preference.config.googleDrive.title",
     descriptionKey: "options.preference.config.googleDrive.description",
     pageKey: "options.preference.title",
+    sectionKey: "options.preference.config.manualSyncPage.title",
   },
   {
     sectionId: "manual-config-sync",
-    route: "/preference",
+    route: "/preference/manual-sync",
     titleKey: "options.preference.config.manualSync.title",
     descriptionKey: "options.preference.config.manualSync.description",
     pageKey: "options.preference.title",
+    sectionKey: "options.preference.config.manualSyncPage.title",
   },
   {
     // Its own page, drilled into from the Preference page's Config section.
@@ -153,6 +199,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.preference.config.backup.title",
     descriptionKey: "options.preference.config.backup.description",
     pageKey: "options.preference.title",
+    sectionKey: "options.preference.config.title",
   },
   {
     sectionId: "reset-config",
@@ -160,11 +207,11 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.preference.config.reset.title",
     descriptionKey: "options.preference.config.reset.description",
     pageKey: "options.preference.title",
+    sectionKey: "options.preference.config.title",
   },
   {
     sectionId: "beta-experience",
     route: "/preference",
-    gate: "betaFeatures",
     titleKey: "options.preference.betaExperience.title",
     descriptionKey: "options.preference.betaExperience.description",
     pageKey: "options.preference.title",
@@ -199,7 +246,6 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.shortcuts.difficultWords.title",
     descriptionKey: "options.shortcuts.difficultWords.description",
     pageKey: "options.shortcuts.title",
-    gate: "difficultWords",
     feature: "difficultWords",
   },
   {
@@ -214,6 +260,13 @@ const definitions: SearchItemDefinition[] = [
     route: "/preference/shortcuts",
     titleKey: "options.shortcuts.selectionSpeak.title",
     descriptionKey: "options.shortcuts.selectionSpeak.description",
+    pageKey: "options.shortcuts.title",
+  },
+  {
+    sectionId: "selection-annotation-shortcut",
+    route: "/preference/shortcuts",
+    titleKey: "options.shortcuts.selectionAnnotation.title",
+    descriptionKey: "options.shortcuts.selectionAnnotation.description",
     pageKey: "options.shortcuts.title",
   },
   {
@@ -250,6 +303,26 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.shortcuts.translationHub.title",
     descriptionKey: "options.shortcuts.translationHub.description",
     pageKey: "options.shortcuts.title",
+  },
+  {
+    sectionId: "side-panel-shortcut",
+    route: "/preference/shortcuts",
+    gate: "sidePanel",
+    feature: "sidePanel",
+    titleKey: "options.shortcuts.sidePanel.panel.title",
+    descriptionKey: "options.shortcuts.sidePanel.panel.description",
+    pageKey: "options.shortcuts.title",
+    sectionKey: "options.shortcuts.sidePanel.title",
+  },
+  {
+    sectionId: "side-panel-translate-shortcut",
+    route: "/preference/shortcuts",
+    gate: "sidePanel",
+    feature: "sidePanel",
+    titleKey: "options.shortcuts.sidePanel.translate.title",
+    descriptionKey: "options.shortcuts.sidePanel.translate.description",
+    pageKey: "options.shortcuts.title",
+    sectionKey: "options.shortcuts.sidePanel.title",
   },
   {
     sectionId: "selection-action-shortcuts",
@@ -306,12 +379,33 @@ const definitions: SearchItemDefinition[] = [
     pageKey: "options.selectionToolbar.customActions.title",
   },
   {
-    // The Notebase tab trigger itself; the scroll activates it.
+    // The "Save to" tab trigger, where the Notebase settings are; the scroll activates it.
     sectionId: CUSTOM_ACTION_NOTEBASE_SECTION_ID,
     route: "/custom-actions",
     titleKey: "options.selectionToolbar.customActions.form.notebase.title",
     descriptionKey: "options.selectionToolbar.customActions.form.notebase.description",
     pageKey: "options.selectionToolbar.customActions.title",
+  },
+  {
+    sectionId: CONNECTED_APPS_SECTION_ID,
+    route: "/custom-actions",
+    titleKey: "connectedApps.settings.title",
+    descriptionKey: "connectedApps.settings.description",
+    pageKey: "options.selectionToolbar.customActions.title",
+  },
+  {
+    sectionId: getConnectedAppCardId("anki"),
+    route: "/custom-actions",
+    titleKey: "connectedApps.names.anki",
+    pageKey: "options.selectionToolbar.customActions.title",
+    sectionKey: "connectedApps.settings.title",
+  },
+  {
+    sectionId: getConnectedAppCardId("maimemo"),
+    route: "/custom-actions",
+    titleKey: "connectedApps.names.maimemo",
+    pageKey: "options.selectionToolbar.customActions.title",
+    sectionKey: "connectedApps.settings.title",
   },
 
   // Translation page
@@ -321,6 +415,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.translation.preference.translationMode.title",
     descriptionKey: "options.translation.preference.translationMode.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.preference.title",
   },
   {
     sectionId: "translate-range",
@@ -328,6 +423,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.translation.preference.translateRange.title",
     descriptionKey: "options.translation.preference.translateRange.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.preference.title",
   },
   {
     sectionId: "translate-title",
@@ -335,6 +431,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.translation.preference.translateTitle.title",
     descriptionKey: "options.translation.preference.translateTitle.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.preference.title",
   },
   {
     // Titled with the section, so the row that reads "Enable" is still findable on its own.
@@ -374,6 +471,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.translation.translationControl.autoTranslateWebsite.title",
     descriptionKey: "options.translation.translationControl.autoTranslateWebsite.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.translationControl.title",
   },
   {
     // Its own page, drilled into from the Translation control section.
@@ -382,6 +480,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.translation.translationControl.neverAutoTranslateWebsite.title",
     descriptionKey: "options.translation.translationControl.neverAutoTranslateWebsite.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.translationControl.title",
   },
   {
     // On the Translation control page, drilled into from the Translation page.
@@ -390,6 +489,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.translation.translationControl.autoTranslateLanguages.title",
     descriptionKey: "options.translation.translationControl.autoTranslateLanguages.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.translationControl.title",
   },
   {
     sectionId: "skip-languages",
@@ -397,6 +497,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.translation.translationControl.skipLanguages.title",
     descriptionKey: "options.translation.translationControl.skipLanguages.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.translationControl.title",
   },
   {
     // On the Translation queue page, drilled into from the Translation page.
@@ -404,6 +505,7 @@ const definitions: SearchItemDefinition[] = [
     route: "/page-translation/translation-queue",
     titleKey: "options.translation.translationQueue.requestQueueConfig.title",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.translationQueue.title",
   },
   {
     sectionId: "request-batch",
@@ -411,6 +513,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.translation.translationQueue.batchQueueConfig.title",
     descriptionKey: "options.translation.translationQueue.batchQueueConfig.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.translationQueue.title",
   },
   {
     sectionId: "request-timeout",
@@ -418,6 +521,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.translation.translationQueue.requestTimeout.title",
     descriptionKey: "options.translation.translationQueue.requestTimeout.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.translationQueue.title",
   },
   {
     sectionId: "preload-config",
@@ -425,6 +529,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.translation.translationQueue.preloadConfig.title",
     descriptionKey: "options.translation.translationQueue.preloadConfig.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.translationQueue.title",
   },
   {
     sectionId: "small-paragraph-filter",
@@ -432,6 +537,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.translation.translationControl.smallParagraphFilter.title",
     descriptionKey: "options.translation.translationControl.smallParagraphFilter.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.translationControl.title",
   },
   {
     sectionId: "clear-cache",
@@ -439,6 +545,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.translation.cache.clearCache.title",
     descriptionKey: "options.translation.cache.clearCache.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.translation.cache.title",
   },
   {
     // Its own page, drilled into from the Translation control section.
@@ -447,6 +554,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.siteRules.userRules.title",
     descriptionKey: "options.siteRules.userRules.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.siteRules.title",
   },
   {
     sectionId: "site-rules-built-in",
@@ -454,6 +562,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.siteRules.builtIn.title",
     descriptionKey: "options.siteRules.builtIn.description",
     pageKey: "options.translation.title",
+    sectionKey: "options.siteRules.title",
   },
 
   // File Translation page
@@ -478,6 +587,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.pdf.read.viewerButton.title",
     descriptionKey: "options.pdf.read.viewerButton.description",
     pageKey: "options.fileTranslation.title",
+    sectionKey: "options.fileTranslation.settings",
   },
   {
     sectionId: "ebook-translation",
@@ -485,6 +595,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.ebooks.translation.title",
     descriptionKey: "options.ebooks.translation.description",
     pageKey: "options.fileTranslation.title",
+    sectionKey: "options.fileTranslation.settings",
   },
 
   // Notebase page
@@ -494,6 +605,15 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.notebase.review.title",
     descriptionKey: "options.notebase.pageDescription",
     pageKey: "options.notebase.title",
+    sectionKey: "options.notebase.yours.title",
+  },
+  {
+    sectionId: "notebase-manage",
+    route: "/notebase",
+    titleKey: "options.notebase.manage.title",
+    descriptionKey: "options.notebase.manage.description",
+    pageKey: "options.notebase.title",
+    sectionKey: "options.notebase.yours.title",
   },
   {
     sectionId: "notebase-save",
@@ -525,6 +645,13 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.mcp.prompts.title",
     pageKey: "options.mcp.title",
   },
+  {
+    sectionId: "mcp-manage",
+    route: "/mcp",
+    titleKey: "options.mcp.manage.title",
+    descriptionKey: "options.mcp.manage.description",
+    pageKey: "options.mcp.title",
+  },
 
   // Floating Button page
   {
@@ -533,6 +660,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.floatingButton.display.visible.title",
     descriptionKey: "options.floatingButton.display.visible.description",
     pageKey: "options.floatingButton.title",
+    sectionKey: "options.floatingButton.display.title",
   },
   {
     sectionId: "floating-button-side",
@@ -540,6 +668,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.floatingButton.display.side.title",
     descriptionKey: "options.floatingButton.display.side.description",
     pageKey: "options.floatingButton.title",
+    sectionKey: "options.floatingButton.display.title",
   },
   {
     sectionId: "floating-button-disabled-sites",
@@ -547,6 +676,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.floatingButton.display.disabledSites.title",
     descriptionKey: "options.floatingButton.display.disabledSites.description",
     pageKey: "options.floatingButton.title",
+    sectionKey: "options.floatingButton.display.title",
   },
   {
     sectionId: "floating-button-click-action",
@@ -588,6 +718,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.selectionToolbar.display.visible.title",
     descriptionKey: "options.selectionToolbar.display.visible.description",
     pageKey: "options.selectionToolbar.title",
+    sectionKey: "options.selectionToolbar.display.title",
   },
   {
     sectionId: "selection-toolbar-placement",
@@ -595,6 +726,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.selectionToolbar.display.placement.title",
     descriptionKey: "options.selectionToolbar.display.placement.description",
     pageKey: "options.selectionToolbar.title",
+    sectionKey: "options.selectionToolbar.display.title",
   },
   {
     sectionId: "selection-toolbar-opacity",
@@ -602,6 +734,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.selectionToolbar.display.opacity.title",
     descriptionKey: "options.selectionToolbar.display.opacity.description",
     pageKey: "options.selectionToolbar.title",
+    sectionKey: "options.selectionToolbar.display.title",
   },
   {
     sectionId: "selection-toolbar-disabled-sites",
@@ -609,6 +742,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.selectionToolbar.display.disabledSites.title",
     descriptionKey: "options.selectionToolbar.display.disabledSites.description",
     pageKey: "options.selectionToolbar.title",
+    sectionKey: "options.selectionToolbar.display.title",
   },
 
   // Input Translation page
@@ -651,6 +785,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.videoSubtitles.preference.enable.title",
     descriptionKey: "options.videoSubtitles.preference.enable.description",
     pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.preference.title",
   },
   {
     sectionId: "subtitles-ai-segmentation",
@@ -658,6 +793,15 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.videoSubtitles.preference.aiSegmentation.title",
     descriptionKey: "options.videoSubtitles.preference.aiSegmentation.description",
     pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.preference.title",
+  },
+  {
+    sectionId: "subtitles-word-lookup-action",
+    route: "/video-subtitles",
+    titleKey: "options.videoSubtitles.preference.wordLookupAction.title",
+    descriptionKey: "options.videoSubtitles.preference.wordLookupAction.description",
+    pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.preference.title",
   },
   {
     sectionId: "subtitles-pause-on-hover",
@@ -665,6 +809,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.videoSubtitles.preference.pauseOnHover.title",
     descriptionKey: "options.videoSubtitles.preference.pauseOnHover.description",
     pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.preference.title",
   },
   {
     // Its own page, drilled into from the Video Subtitles page's Subtitle style section.
@@ -683,6 +828,14 @@ const definitions: SearchItemDefinition[] = [
     pageKey: "options.videoSubtitles.title",
   },
   {
+    sectionId: "subtitles-custom-css-preset",
+    route: "/video-subtitles/style/custom-css",
+    titleKey: "options.videoSubtitles.style.customCSS.presetTemplate",
+    descriptionKey: "options.videoSubtitles.style.customCSS.presetTemplateDescription",
+    pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.style.customCSS.title",
+  },
+  {
     // Its own page, drilled into from the Video Subtitles page's Custom prompts section.
     sectionId: "subtitles-custom-prompts",
     route: "/video-subtitles/prompts",
@@ -696,6 +849,7 @@ const definitions: SearchItemDefinition[] = [
     route: "/video-subtitles/subtitles-queue",
     titleKey: "options.videoSubtitles.subtitlesQueue.requestQueueConfig.title",
     pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.subtitlesQueue.title",
   },
   {
     sectionId: "subtitles-request-batch",
@@ -703,6 +857,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.videoSubtitles.subtitlesQueue.batchQueueConfig.title",
     descriptionKey: "options.videoSubtitles.subtitlesQueue.batchQueueConfig.description",
     pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.subtitlesQueue.title",
   },
   {
     sectionId: "subtitles-request-timeout",
@@ -710,6 +865,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.videoSubtitles.subtitlesQueue.requestTimeout.title",
     descriptionKey: "options.videoSubtitles.subtitlesQueue.requestTimeout.description",
     pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.subtitlesQueue.title",
   },
   {
     sectionId: "clear-ai-segmentation-cache",
@@ -717,6 +873,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.videoSubtitles.cache.clearCache.title",
     descriptionKey: "options.videoSubtitles.cache.clearCache.description",
     pageKey: "options.videoSubtitles.title",
+    sectionKey: "options.videoSubtitles.cache.title",
   },
 
   // Difficult words page
@@ -726,7 +883,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.difficultWords.lookupAction.title",
     descriptionKey: "options.difficultWords.lookupAction.description",
     pageKey: "options.difficultWords.title",
-    gate: "difficultWords",
+    sectionKey: "options.difficultWords.usage.title",
   },
   {
     sectionId: "difficult-words-levels",
@@ -734,7 +891,6 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.difficultWords.levels.title",
     descriptionKey: "options.difficultWords.levels.description",
     pageKey: "options.difficultWords.title",
-    gate: "difficultWords",
   },
 
   // Text to Speech page
@@ -743,6 +899,7 @@ const definitions: SearchItemDefinition[] = [
     route: "/tts",
     titleKey: "options.tts.voice.readFrog.title",
     pageKey: "options.tts.title",
+    sectionKey: "options.tts.voice.title",
   },
   {
     sectionId: "language-voice",
@@ -750,6 +907,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.tts.voice.language.title",
     descriptionKey: "options.tts.voice.language.description",
     pageKey: "options.tts.title",
+    sectionKey: "options.tts.voice.title",
   },
   {
     sectionId: "tts-voice",
@@ -757,6 +915,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.tts.voice.fallback.title",
     descriptionKey: "options.tts.voice.fallback.description",
     pageKey: "options.tts.title",
+    sectionKey: "options.tts.voice.title",
   },
   {
     sectionId: "tts-rate",
@@ -764,6 +923,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.tts.speech.rate.title",
     descriptionKey: "options.tts.speech.rate.description",
     pageKey: "options.tts.title",
+    sectionKey: "options.tts.speech.title",
   },
   {
     sectionId: "tts-pitch",
@@ -771,6 +931,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.tts.speech.pitch.title",
     descriptionKey: "options.tts.speech.pitch.description",
     pageKey: "options.tts.title",
+    sectionKey: "options.tts.speech.title",
   },
   {
     sectionId: "tts-volume",
@@ -778,6 +939,7 @@ const definitions: SearchItemDefinition[] = [
     titleKey: "options.tts.speech.volume.title",
     descriptionKey: "options.tts.speech.volume.description",
     pageKey: "options.tts.title",
+    sectionKey: "options.tts.speech.title",
   },
 
   // Chat page
@@ -789,7 +951,38 @@ const definitions: SearchItemDefinition[] = [
     descriptionKey: "options.chat.tools.description",
     pageKey: "options.chat.title",
   },
-]
+
+  // Help & Community page
+  {
+    sectionId: "help",
+    route: "/help-and-community",
+    titleKey: "options.helpAndCommunity.help.title",
+    pageKey: "options.helpAndCommunity.title",
+  },
+  {
+    sectionId: "troubleshooting",
+    route: "/help-and-community",
+    titleKey: "options.helpAndCommunity.troubleshooting.title",
+    pageKey: "options.helpAndCommunity.title",
+  },
+  {
+    sectionId: "community",
+    route: "/help-and-community",
+    titleKey: "options.helpAndCommunity.community.title",
+    pageKey: "options.helpAndCommunity.title",
+  },
+] satisfies SearchItemDefinition[]
+
+/** Each page by its name in the sidebar, unless one of its settings is already named that. */
+const PAGE_ITEMS = SIDEBAR_PAGES.filter(
+  (page) => !SETTING_ITEMS.some((item) => item.titleKey === page.titleKey),
+).map((page): SearchItemDefinition => ({
+  route: page.path,
+  titleKey: page.titleKey,
+  pageKey: page.titleKey,
+  gate: PAGE_GATES[page.path],
+}))
+
 const officialRoutes = new Set([
   "/usage",
   "/file-translation",
@@ -797,19 +990,21 @@ const officialRoutes = new Set([
   "/mcp",
   "/gift",
   "/difficult-words",
+  "/advanced/other-settings",
 ])
 const officialSections = new Set([
-  "analytics",
+  "cloud-sync",
   "selection-toolbar-note-suggestion",
   "tts-read-frog-voice",
   CUSTOM_ACTION_NOTEBASE_SECTION_ID,
   SITE_INTROS_SECTION_ID,
+  getConnectedAppCardId("maimemo"),
 ])
-export const SEARCH_ITEMS: SearchItem[] = definitions.filter(
+const definitions: SearchItem[] = [...PAGE_ITEMS, ...SETTING_ITEMS]
+export const SEARCH_ITEMS = definitions.filter(
   (item) =>
     !__PURE_BUILD__ ||
     (!officialRoutes.has(item.route) &&
-      !officialSections.has(item.sectionId) &&
-      item.betaFeatureId !== "cloudSync" &&
-      item.gate !== "difficultWords"),
+      item.feature !== "difficultWords" &&
+      (!item.sectionId || !officialSections.has(item.sectionId))),
 )

@@ -2,7 +2,6 @@ import type { ReactNode } from "react"
 import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
 import type { ConfigSyncRequestOutcome } from "@/utils/config-sync/service"
 import type { ConfigSyncState } from "@/utils/config-sync/state"
-import { useAtomValue } from "jotai"
 import { useState } from "react"
 import { PlanBadge } from "@/components/badges/plan-badge"
 import { ConfigSyncNotices } from "@/components/config-sync/config-sync-notices"
@@ -11,10 +10,10 @@ import { Switch } from "@/components/ui/base-ui/switch"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import {
   ACCOUNT_STATE,
+  RetryCheckButton,
   useResolvedAccountPlan,
   useUserAccountMenu,
 } from "@/components/user-account-menu/shared"
-import { configAtom } from "@/utils/atoms/config"
 import { lockedRecordKeys } from "@/utils/config-sync/changes"
 import { useConfigSyncState } from "@/utils/config-sync/use-config-sync"
 import { i18n } from "@/utils/i18n"
@@ -78,16 +77,8 @@ function statusLines(state: ConfigSyncState, now: number): string[] {
   return lines
 }
 
-/**
- * "Cloud sync" in Preference › Config, beside Google Drive. Only with Beta on,
- * for now.
- */
+/** "Cloud sync" in Preference › Config. */
 export function CloudSyncConfigItem() {
-  const betaEnabled = useAtomValue(configAtom).betaExperience.cloudSync
-  return betaEnabled ? <CloudSync /> : null
-}
-
-function CloudSync() {
   const account = useUserAccountMenu()
   const plan = useResolvedAccountPlan()
   const state = useConfigSyncState()
@@ -127,6 +118,8 @@ function CloudSync() {
         {i18n.t(`${PREFIX}.signIn`)}
       </Button>
     )
+  } else if (account.state === ACCOUNT_STATE.CHECK_FAILED) {
+    control = <RetryCheckButton account={account} />
   } else if (signedIn) {
     // The same controls on every plan: on Free they are there, off and
     // disabled (the switch's own value stays as it was).
@@ -179,6 +172,9 @@ function CloudSync() {
           <span>{i18n.t(`${PREFIX}.description`)}</span>
           {account.state === ACCOUNT_STATE.GUEST && (
             <span className="text-xs">{i18n.t(`${PREFIX}.signInHint`)}</span>
+          )}
+          {account.state === ACCOUNT_STATE.CHECK_FAILED && (
+            <span className="text-xs text-destructive">{i18n.t("account.checkFailed")}</span>
           )}
           {status.map((line) => (
             <span key={line} className="text-xs text-warning">

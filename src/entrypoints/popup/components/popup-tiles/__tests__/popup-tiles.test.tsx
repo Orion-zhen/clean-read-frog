@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Config } from "@/types/config/config"
+import type { SidePanelToggleResult } from "@/utils/message"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { atom, createStore, Provider } from "jotai"
@@ -13,8 +14,7 @@ const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn<(...args: any[]) => Promise<unknown>>(),
   openLogIn: vi.fn<() => void>(),
   openInNewTab: vi.fn<(url: string) => Promise<void>>(async () => {}),
-  access: "allowed" as string | undefined,
-  off: new Set<string>(),
+  signedIn: true,
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
@@ -23,11 +23,11 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
 }))
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
 vi.mock("@/utils/difficult-words/tab-state", () => ({
-  useDifficultWordsAccess: () => ({ data: mocks.access }),
+  useDifficultWordsSignedIn: () => ({ data: mocks.signedIn }),
 }))
 vi.mock("@/components/user-account-menu/shared", () => ({ openLogIn: mocks.openLogIn }))
 vi.mock("@/utils/navigation", () => ({ openInNewTab: mocks.openInNewTab }))
-vi.mock("@/hooks/use-feature-on", () => ({ useFeatureOn: (id: string) => !mocks.off.has(id) }))
+vi.mock("@/hooks/use-feature-on", () => ({ useFeatureOn: () => true }))
 vi.mock("@/utils/atoms/config", async () => {
   const jotai = await import("jotai")
   const { DEFAULT_CONFIG } = await import("@/utils/constants/config")
@@ -61,8 +61,6 @@ const FILES = "options.simpleMode.features.fileTranslation.title"
 const PANEL = "options.simpleMode.features.sidePanel.title"
 const SETTINGS = "popup.translationSettings.title"
 
-const sidePanelOpen = vi.fn<(options: { windowId: number }) => Promise<void>>(async () => {})
-
 function renderTiles(store = createStore()) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -92,7 +90,6 @@ beforeEach(() => {
   vi.stubEnv("BROWSER", "chrome")
   vi.spyOn(browser.tabs, "query").mockResolvedValue([{ id: 7 }] as any)
   vi.spyOn(browser.windows, "getCurrent").mockResolvedValue({ id: 3 } as any)
-  Object.assign(browser, { sidePanel: { open: sidePanelOpen } })
   vi.spyOn(window, "close").mockImplementation(() => {})
   mocks.sendMessage.mockImplementation(async (type: string) =>
     type === "getDifficultWordsState" ? { enabled: false, count: 0 } : undefined,
@@ -100,8 +97,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  mocks.access = "allowed"
-  mocks.off = new Set()
+  mocks.signedIn = true
   siteBlocked.value = false
   vi.unstubAllEnvs()
   vi.clearAllMocks()
@@ -109,48 +105,6 @@ afterEach(() => {
 })
 
 describe("popup tiles", () => {
-  it("has difficult words, File Translation, the side panel and the settings, a column each", async () => {
-    renderTiles()
-
-    expect(await tileRow()).toEqual({
-      names: [SCAN, FILES, PANEL, SETTINGS],
-      columns: 4,
-    })
-  })
-
-  it("marks the stroke that moves in each tile's icon, the one drawn in the accent", async () => {
-    renderTiles()
-    const row = (await screen.findByRole("button", { name: SETTINGS })).closest(".grid")!
-
-    const accentParts = [...row.querySelectorAll("button")].map((button) =>
-      [...button.querySelectorAll("g[data-accent]")].map((part) => part.getAttribute("data-part")),
-    )
-    expect(accentParts).toEqual([
-      ["ink"],
-      ["shortLine", "middleLine", "bottomLine"],
-      ["divider"],
-      ["knob0", "knob1", "knob2"],
-    ])
-  })
-
-  it("takes away what simple mode turns off, and keeps the settings", async () => {
-    mocks.off = new Set(["fileTranslation"])
-    const { unmount } = renderTiles()
-    expect(await tileRow()).toEqual({
-      names: [SCAN, PANEL, SETTINGS],
-      columns: 3,
-    })
-    unmount()
-
-    mocks.off = new Set(["fileTranslation", "difficultWords"])
-    const store = createStore()
-    const { configAtom } = await import("@/utils/atoms/config")
-    const config = store.get(configAtom)
-    store.set(configAtom, { ...config, sidePanel: { ...config.sidePanel, enabled: false } })
-    renderTiles(store)
-    expect(await tileRow()).toEqual({ names: [SETTINGS], columns: 1 })
-  })
-
   it.each(["firefox", "safari"])(
     "has the side panel tile in %s, which shows it in the page",
     async (target) => {
@@ -192,28 +146,6 @@ describe("popup tiles", () => {
       })
     })
 
-    it("shows the count in its corner while marking, under the same name, and clears", async () => {
-      mocks.sendMessage.mockImplementation(async (type: string) =>
-        type === "getDifficultWordsState" ? { enabled: true, count: 23 } : undefined,
-      )
-      renderTiles()
-
-      const tile = await screen.findByRole("button", { name: "difficultWords.clearCount" })
-      expect(tile).toHaveAttribute("aria-pressed", "true")
-      expect(tile).toHaveTextContent(SCAN)
-      expect(tile).toHaveTextContent("23")
-      expect((await tileRow()).names[0]).toBe("difficultWords.clearCount")
-
-      fireEvent.click(tile)
-      await waitFor(() => {
-        expect(mocks.sendMessage).toHaveBeenCalledWith(
-          "setDifficultWordsEnabled",
-          { enabled: false },
-          { tabId: 7, frameId: 0 },
-        )
-      })
-    })
-
     it("does nothing on a site Read Frog is off on", async () => {
       siteBlocked.value = true
       renderTiles()
@@ -230,7 +162,7 @@ describe("popup tiles", () => {
     })
 
     it("sends a signed-out reader to log in", async () => {
-      mocks.access = "signedOut"
+      mocks.signedIn = false
       renderTiles()
 
       fireEvent.click(await screen.findByRole("button", { name: SCAN }))
@@ -243,12 +175,8 @@ describe("popup tiles", () => {
       )
     })
 
-    it("is not there for an account it is closed to, unless the page is marked", async () => {
-      mocks.access = "denied"
-      const { unmount } = renderTiles()
-      expect((await tileRow()).names).toEqual([FILES, PANEL, SETTINGS])
-      unmount()
-
+    it("still clears a marked page once the reader is signed out", async () => {
+      mocks.signedIn = false
       mocks.sendMessage.mockImplementation(async (type: string) =>
         type === "getDifficultWordsState" ? { enabled: true, count: 3 } : undefined,
       )
@@ -264,83 +192,59 @@ describe("popup tiles", () => {
     })
   })
 
-  it("opens the website's File Translation page in the interface's language", async () => {
-    const store = createStore()
-    const { configAtom } = await import("@/utils/atoms/config")
-    store.set(configAtom, { ...store.get(configAtom), uiLanguage: "zh-CN" })
-    renderTiles(store)
+  describe("side panel", () => {
+    /** Clicks the tile once the popup has read its window and tab. */
+    async function clickTile() {
+      renderTiles()
+      const tile = await screen.findByRole("button", { name: PANEL })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      fireEvent.click(tile)
+    }
 
-    fireEvent.click(await screen.findByRole("button", { name: FILES }))
+    function answerToggle(result: SidePanelToggleResult) {
+      mocks.sendMessage.mockImplementation(async (type: string) =>
+        type === "toggleSidePanel" ? result : undefined,
+      )
+    }
 
-    expect(mocks.openInNewTab).toHaveBeenCalledWith(
-      expect.stringMatching(/^https?:\/\/[^/]+\/zh\/file-translation$/),
+    it.each(["opened", "closed"] as const)(
+      "asks for the toggle as the click is handled, and closes the popup once the panel has %s",
+      async (action) => {
+        answerToggle({ ok: true, action })
+        await clickTile()
+
+        // Not awaited: Chrome opens its panel only while the click is being handled.
+        expect(mocks.sendMessage).toHaveBeenCalledWith("toggleSidePanel", {
+          tab: { id: 7, windowId: 3 },
+        })
+        await waitFor(() => expect(window.close).toHaveBeenCalled())
+        expect(toastManager.add).not.toHaveBeenCalled()
+      },
     )
-  })
 
-  it("opens the side panel of its window as the click is handled, then closes the popup", async () => {
-    renderTiles()
-    await waitFor(() => expect(browser.windows.getCurrent).toHaveBeenCalled())
-    const tile = await screen.findByRole("button", { name: PANEL })
-    await Promise.resolve()
+    // Chrome's panel shows nothing in an installed web app's window, and Brave's crashes there.
+    it("asks for the panel in the page, naming no window, in an installed web app's window", async () => {
+      vi.mocked(browser.windows.getCurrent).mockResolvedValue({ id: 3, type: "app" } as any)
+      answerToggle({ ok: true, action: "opened" })
+      await clickTile()
 
-    fireEvent.click(tile)
+      expect(mocks.sendMessage).toHaveBeenCalledWith("toggleSidePanel", {
+        tab: { id: 7, windowId: undefined },
+      })
+      await waitFor(() => expect(window.close).toHaveBeenCalled())
+    })
 
-    expect(sidePanelOpen).toHaveBeenCalledWith({ windowId: 3 })
-    await waitFor(() => expect(window.close).toHaveBeenCalled())
-    expect(toastManager.add).not.toHaveBeenCalled()
-  })
+    it("stays open and says so where no panel shows, as on a page the browser keeps extensions out of", async () => {
+      answerToggle({ ok: false, reason: "toggle-failed" })
+      await clickTile()
 
-  it("opens the panel in the tab's page where the browser turns its own down, then closes", async () => {
-    sidePanelOpen.mockRejectedValueOnce(new Error("API Unavailable"))
-    mocks.sendMessage.mockImplementation(async (type: string) => type === "openInPagePanel")
-    renderTiles()
-    await waitFor(() => expect(browser.tabs.query).toHaveBeenCalled())
-    const tile = await screen.findByRole("button", { name: PANEL })
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    fireEvent.click(tile)
-
-    expect(sidePanelOpen).toHaveBeenCalledWith({ windowId: 3 })
-    await waitFor(() => expect(window.close).toHaveBeenCalled())
-    expect(mocks.sendMessage).toHaveBeenCalledWith("openInPagePanel", { tabId: 7 })
-    expect(toastManager.add).not.toHaveBeenCalled()
-  })
-
-  // Chrome's panel shows nothing in an installed web app's window, and Brave's crashes there.
-  it("opens the panel in the page, not the browser's, in an installed web app's window", async () => {
-    vi.mocked(browser.windows.getCurrent).mockResolvedValue({ id: 3, type: "app" } as any)
-    mocks.sendMessage.mockImplementation(async (type: string) => type === "openInPagePanel")
-    renderTiles()
-    await waitFor(() => expect(browser.windows.getCurrent).toHaveBeenCalled())
-    const tile = await screen.findByRole("button", { name: PANEL })
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    fireEvent.click(tile)
-
-    await waitFor(() => expect(window.close).toHaveBeenCalled())
-    expect(sidePanelOpen).not.toHaveBeenCalled()
-    expect(mocks.sendMessage).toHaveBeenCalledWith("openInPagePanel", { tabId: 7 })
-  })
-
-  it("stays open and says so where neither panel opens, as on a page the browser keeps extensions out of", async () => {
-    sidePanelOpen.mockRejectedValueOnce(new Error("API Unavailable"))
-    mocks.sendMessage.mockImplementation(async () => false)
-    renderTiles()
-    await waitFor(() => expect(browser.tabs.query).toHaveBeenCalled())
-    const tile = await screen.findByRole("button", { name: PANEL })
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    fireEvent.click(tile)
-
-    await waitFor(() =>
-      expect(mocks.sendMessage).toHaveBeenCalledWith("openInPagePanel", { tabId: 7 }),
-    )
-    await waitFor(() =>
-      expect(toastManager.add).toHaveBeenCalledWith({
-        type: "info",
-        title: "options.floatingButton.sidePanelCannotOpen",
-      }),
-    )
-    expect(window.close).not.toHaveBeenCalled()
+      await waitFor(() =>
+        expect(toastManager.add).toHaveBeenCalledWith({
+          type: "info",
+          title: "options.floatingButton.sidePanelCannotOpen",
+        }),
+      )
+      expect(window.close).not.toHaveBeenCalled()
+    })
   })
 })

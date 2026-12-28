@@ -4,15 +4,16 @@ import type { DifficultWordsFrameCommand, DifficultWordsFrameEvent } from "./dif
 import type {
   DifficultWordLemmaChange,
   DifficultWordSeen,
-  DifficultWordsAccess,
   DifficultWordsJudgeResponse,
   DifficultWordsTabState,
   DifficultWordsThresholdChange,
 } from "./difficult-words/types"
 import type { GuideDictionaryNotebaseCompletionInput } from "./guide/dictionary-notebase"
+import type { PanelTarget } from "@/entrypoints/sidepanel/host/types"
 import type { SidePanelToolId, SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
 import type {
   BuiltInAiPromptEvent,
+  DifficultWordsLevelEvent,
   FeatureUsageContext,
   FeatureUsedEventProperties,
   SidePanelAnalyticsEvent,
@@ -34,7 +35,7 @@ import type {
   TTSPlaybackStopRequest,
 } from "@/types/tts-playback"
 import type { TTSSynthesizeRequest, TTSSynthesizeWireResponse } from "@/types/tts-synthesize"
-import type { PageState } from "@/utils/chat/page-state"
+import type { ActivePage, PageState } from "@/utils/chat/page-state"
 import type {
   ChatConversationSnapshot,
   ChatConversationSummary,
@@ -47,15 +48,29 @@ import type {
 import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
 import type { ConfigSyncRequestOutcome } from "@/utils/config-sync/service"
 import type { FreeTranslateProviderId } from "@/utils/config/free-translate-provider"
+import type {
+  ConnectedAppDisconnectResult,
+  ConnectedAppProbeRequest,
+  ConnectedAppProbeResult,
+  ConnectedAppQueryRequest,
+  ConnectedAppQueryResult,
+  ConnectedAppSavePayload,
+  ConnectedAppSaveResult,
+  MaimemoNotepadCreateResult,
+  MaimemoNotepadsResult,
+} from "@/utils/connected-apps/types"
+import type { SelectionMenuAction } from "@/utils/context-menu"
 import type { DiagnosticsReport } from "@/utils/diagnostics/report"
 import type { GlossarySnapshot } from "@/utils/glossary/active-matcher"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import type { HostedAiStatus } from "@/utils/hosted-ai/types"
 import type { ReadablePage } from "@/utils/html-to-markdown"
 import type { InPagePanelHostInfo, InPagePanelPush } from "@/utils/in-page-panel"
+import type { InPagePopupHostInfo } from "@/utils/in-page-popup"
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
+import type { PdfHandoffTarget } from "@/utils/pdf-reader-handoff/viewer-button"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { EdgeTTSVoice } from "@/utils/server/edge-tts/types"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
@@ -77,38 +92,66 @@ interface ProtocolMap {
    */
   sidePanelSelectionChanged: (data: { text: string }) => void
   /**
-   * Opens or closes the side panel for the sender's tab: the browser's own where the background
-   * can open it, the one in the page elsewhere (background/side-panel.ts).
+   * Opens or closes the side panel for the sender's tab, or for `tab`, which the popup names: the
+   * browser's own where the background can open it, the one in the page elsewhere
+   * (background/side-panel.ts). Without a `windowId`, the one in the page.
    */
-  toggleSidePanel: () => SidePanelToggleResult
+  toggleSidePanel: (data?: { tab: { id: number; windowId?: number } }) => SidePanelToggleResult
   /** The page's Translate shortcut: shows Translate in the side panel for the sender's tab. */
   openSidePanelTool: (data: { tool: SidePanelToolId }) => boolean
   /**
-   * The tool this window's panel was asked to show, by a shortcut, a follow-up or annotation
-   * mode's Ask Chat, if it still waits; it is then gone.
+   * The tool this window's panel was asked to show, by a shortcut, a follow-up, annotation mode's
+   * Ask Chat or a page's question, if it still waits; it is then gone.
    */
   takeSidePanelTool: (data: { windowId: number }) => SidePanelToolRequest | null
   /** To an open panel: a tool was asked for, to take with `takeSidePanelTool`. */
   sidePanelToolRequested: () => void
   /**
-   * A question asked under a selection toolbar card, from the card's footer: Chat answers it in
-   * a new conversation that starts with the card, in the side panel for the sender's tab:
-   * Chrome's in its window, or the one in its page.
+   * From the browser's own panel of `windowId`, as it is right-clicked: the menu about to open is
+   * its own. Its click doesn't say which window's panel it was opened in, and on macOS a right-click
+   * doesn't make its window the focused one.
+   */
+  sidePanelMenuOpened: (data: { windowId: number }) => void
+  /**
+   * To the browser's own panels: an item of the right-click menu of a selection in the panel of
+   * `windowId` was picked.
+   */
+  sidePanelMenuAction: (data: { windowId: number; action: SelectionMenuAction }) => void
+  /**
+   * A question asked under a selection toolbar card in the side panel, from the card's footer:
+   * Chat answers it as it does `chatFollowUp`'s, about `page`, the page beside the panel, in the
+   * panel `target` it was asked in.
+   */
+  sidePanelChatFollowUp: (data: {
+    request: ChatFollowUpRequest
+    page: ActivePage | null
+    target: PanelTarget
+  }) => ChatFollowUpResult
+  /**
+   * A question asked under a selection toolbar card, from the card's footer, or by a page of
+   * readfrog.app: Chat answers it in a new conversation, which starts with the card if there is
+   * one, in the side panel for the sender's tab: Chrome's in its window, or the one in its page.
    */
   chatFollowUp: (data: ChatFollowUpRequest) => ChatFollowUpResult
   /**
    * Annotation mode's Ask Chat, from its pill: Chat opens in a new conversation in the side
-   * panel for the sender's tab, and sends nothing. `count` is how many highlights the page has.
+   * panel for the sender's tab, and sends nothing. `count` is how many annotations are drawn on it.
    */
   openChatWithHighlights: (data: { count: number }) => ChatHighlightsOpenResult
-  /** To a tab's top frame, from the side panel's Chat: the words annotated on its page. */
+  /**
+   * To a tab's top frame, from the side panel's Chat: what is highlighted on its page, by the
+   * reader's annotations and by a readfrog.app page's own pens, drawn or not.
+   */
   getPageHighlights: () => PageHighlight[]
   // The side panel in a page (utils/in-page-panel.ts), and the shell in the page's top frame
   // that shows it (content-runtime/side/in-page-panel.ts).
-  /** To a tab's top frame: open the panel, or close it if it is open; says which it did. */
-  toggleInPagePanel: (data: { token: string }) => "opened" | "closed"
-  /** To a tab's top frame: open the panel if it is closed, and hand it `pushes`. */
-  showInPagePanel: (data: { token: string; pushes: InPagePanelPush[] }) => true
+  /**
+   * To a tab's top frame: open the panel, or close it if it is open; says which it did, or that
+   * the page can't show it.
+   */
+  toggleInPagePanel: (data: { token: string }) => "opened" | "closed" | "unavailable"
+  /** To a tab's top frame: open the panel if it is closed, and hand it `pushes`. False where it can't show. */
+  showInPagePanel: (data: { token: string; pushes: InPagePanelPush[] }) => boolean
   /** To a tab's top frame: hand its open panel `push`; dropped while the panel is closed. */
   pushToInPagePanel: (data: InPagePanelPush) => void
   /** To a tab's top frame: take the panel off, which the background has let go of already. */
@@ -128,8 +171,20 @@ interface ProtocolMap {
   setInPagePanelChat: (data: { chatId: string }) => void
   /** From the panel: what Chat reads of the page it is in (utils/chat/page-state.ts). */
   readInPagePanelPageState: () => PageState
-  /** From the popup: open the panel in a tab's page. False where it can't show. */
-  openInPagePanel: (data: { tabId: number }) => boolean
+  // The popup in a page (utils/in-page-popup.ts), which the floating button's gear shows.
+  /** From the gear in a tab's top frame: the token its popup's hello carries. */
+  openInPagePopup: () => string | null
+  /** From the gear whose popup closed, with the token it opened with. */
+  inPagePopupClosed: (data: { token: string }) => void
+  /** From the popup in a page: the tab it is open in; null for a tab with no popup open. */
+  getInPagePopupHost: () => InPagePopupHostInfo | null
+  /**
+   * From the popup in a page, which can't message its own tab in Firefox and Safari: the
+   * background asks the top frame of the sender's tab for it.
+   */
+  getOwnTabDifficultWordsState: () => DifficultWordsTabState
+  setOwnTabDifficultWordsEnabled: (data: { enabled: boolean }) => DifficultWordsTabState
+  toggleOwnTabPageTranslationDiagnostics: () => void
   // config
   getInitialConfig: () => Config | null
   // The machine translator a guest can use instead of Built-in AI: Google where this
@@ -211,6 +266,7 @@ interface ProtocolMap {
   trackFeatureUsedEvent: (data: FeatureUsedEventProperties) => void
   trackBuiltInAiPromptEvent: (data: BuiltInAiPromptEvent) => void
   trackSidePanelEvent: (data: SidePanelAnalyticsEvent) => void
+  trackDifficultWordsLevelEvent: (data: DifficultWordsLevelEvent) => void
   // user guide
   pinStateChanged: (data: { isPinned: boolean }) => void
   getPinState: () => boolean
@@ -275,6 +331,9 @@ interface ProtocolMap {
     glossaryTerms?: MatchedTerm[]
     glossaryRevision?: number
   }) => Promise<string>
+  // The translation cache itself, by a key the asker makes, whatever made the translation.
+  getCachedTranslation: (data: { hash: string }) => Promise<string | null>
+  cacheTranslation: (data: { hash: string; translation: string }) => Promise<void>
   // A machine translation of one line, shown until the AI one arrives; its own
   // queue, so a pause on the AI provider's does not hold it.
   translateSubtitleWithMachine: (data: {
@@ -305,17 +364,17 @@ interface ProtocolMap {
   aiSegmentSubtitles: (data: {
     jsonContent: string
     providerRef: PromptableProviderRef
+    recut?: boolean
   }) => Promise<string>
   // Hosted AI availability. Owned by the background because one response covers
   // every feature and tier — so it can be cached and shared across tabs — and
   // because content scripts cannot read the session storage that cache lives in.
   // Null means "no verdict" (fetch failed); callers fail open on it.
   getHostedAiStatus: () => Promise<HostedAiStatus | null>
-  // difficult words. The background owns the server traffic: the access
-  // verdict, cached for every tab, and the queue of what the reader did with
-  // marked words, which must outlive the page it happened on.
-  // `fresh` skips the cached verdict: the popup asks it so a new grant shows at once.
-  getDifficultWordsAccess: (data?: { fresh?: boolean }) => DifficultWordsAccess
+  // difficult words. The background owns the server traffic: whether
+  // the reader is signed in, answered without a request, and the queue of what
+  // they did with marked words, which must outlive the page it happened on.
+  getDifficultWordsSignedIn: () => boolean
   // `events` are queued first, so the blocks are judged with them counted. An
   // undo among them waits for the request carrying the record it takes back.
   // `ask`: the page may still ask the reader about words, so the server picks some.
@@ -378,6 +437,22 @@ interface ProtocolMap {
   writeConfigFromGoogleDrive: (data: { config: Config; meta: Partial<ConfigMeta> }) => void
   // network proxy
   backgroundFetch: (data: ProxyRequest) => Promise<ProxyResponse>
+  // Anki and Maimemo, which only the background calls (background/connected-apps.ts). A save's
+  // payload and a query each come in an object of their own: TypeScript reduces the union of
+  // every message's data here, and past a size this map is close to it gives up (TS2590, "too
+  // complex to represent"). Their unions as they are put it over (2026-12-17).
+  saveToConnectedApp: (data: {
+    payload: ConnectedAppSavePayload
+  }) => Promise<ConnectedAppSaveResult>
+  probeConnectedApp: (data: ConnectedAppProbeRequest) => Promise<ConnectedAppProbeResult>
+  queryConnectedApp: (data: {
+    request: ConnectedAppQueryRequest
+  }) => Promise<ConnectedAppQueryResult>
+  disconnectMaimemo: () => Promise<ConnectedAppDisconnectResult>
+  listMaimemoNotepads: () => Promise<MaimemoNotepadsResult>
+  createMaimemoNotepad: (data: {
+    notepad: { title: string; brief: string }
+  }) => Promise<MaimemoNotepadCreateResult>
   // local log — the background owns it; every other context hands it its
   // records (utils/logging/sinks/forward.ts)
   storeLogRecords: (data: { context: ForwardingLogContext; records: LogRecord[] }) => void
@@ -390,17 +465,17 @@ interface ProtocolMap {
   // "signed out" entry cached while the permission was missing would outlive
   // the grant. Awaiting it before refetching keeps the two ordered.
   invalidateAuthCache: () => Promise<void>
-  // PDF handoff from the browser's own PDF viewer to the website's reader
-  // (background/pdf-reader-handoff.ts). Bytes travel as base64 chunks: Chrome
+  // PDF handoff from the browser's own PDF viewer to the website's reader or PDF
+  // translation (background/pdf-reader-handoff.ts). Bytes travel as base64 chunks: Chrome
   // messages are JSON only. The PDF's tab uploads it...
   beginPdfReaderHandoff: (data: { fileName: string; size: number }) => { handoffId: string }
   appendPdfReaderHandoff: (data: { handoffId: string; base64: string }) => void
   finishPdfReaderHandoff: (data: { handoffId: string }) => void
-  // ...or, for a local file, has the background read it.
-  handOffLocalPdf: () => Promise<
-    { ok: true; handoffId: string } | { ok: false; reason: PdfReadFailure }
-  >
-  // The reader's page, in that same tab, collects it once.
+  // ...or, for a local file, has the background read it, up to what the target takes.
+  handOffLocalPdf: (data: {
+    target: PdfHandoffTarget
+  }) => Promise<{ ok: true; handoffId: string } | { ok: false; reason: PdfReadFailure }>
+  // The website's page, in that same tab, collects it once.
   claimPdfReaderHandoff: (data: {
     handoffId: string
   }) => { ok: true; fileName: string; size: number } | { ok: false }

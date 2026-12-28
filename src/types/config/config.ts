@@ -25,6 +25,7 @@ import { DEFAULT_TRANSLATION_HUB_SHORTCUT_KEY } from "@/utils/constants/translat
 import { normalizeSelectionToolbarLists } from "@/utils/selection-toolbar-order"
 import { betaExperienceSchema } from "./beta-experience"
 import { builtInAiConfigSchema } from "./built-in-ai"
+import { connectedAppsSchema } from "./connected-apps"
 import { floatingButtonSchema } from "./floating-button"
 import { glossaryConfigSchema } from "./glossary"
 import { languageDetectionConfigSchema } from "./language-detection"
@@ -128,7 +129,8 @@ const selectionToolbarSchema = z
 // that load ahead of the background migration.
 const difficultWordsSchema = z
   .object({
-    // Shows the ways to start marking: the popup, the floating button, the key.
+    // Shows the ways to start marking: the popup, the floating button, the key,
+    // and the button a page of readfrog.app has for it.
     enabled: z.boolean(),
     // Missing means the default key (see getDifficultWordsShortcut); empty
     // means the user cleared it. Optional rather than defaulted, for the
@@ -144,8 +146,8 @@ const difficultWordsSchema = z
 // load ahead of the background migration.
 const pdfSchema = z
   .object({
-    // Whether the browser's own PDF viewer shows the "Open in Read Frog" button,
-    // which hands the PDF to the website's PDF reader.
+    // Whether the browser's own PDF viewer shows the Translate | Read button,
+    // which hands the PDF to the website's PDF translation or PDF reader.
     viewerButton: z.boolean(),
   })
   .default({ viewerButton: true })
@@ -343,6 +345,7 @@ const configObject = z.object({
   siteIntros: siteIntrosSchema,
   sidePanel: sidePanelSchema,
   chat: chatSchema,
+  connectedApps: connectedAppsSchema,
 })
 
 export type Config = z.infer<typeof configObject>
